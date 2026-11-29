@@ -38,8 +38,12 @@ for key, direction in pairs { h = 'left', j = 'down', k = 'up', l = 'right' } do
   process, focus = { foreground = { name = 'zsh' } }, nil
   navigate_action(key)
   assert(focus.direction == direction and focus.wrap == false)
-  for _, name in ipairs { 'nvim', 'tmux' } do
-    for _, p in ipairs { { foreground = { name = name } }, { foreground = { name = 'bash' }, ancestors = { { name = name } } } } do
+  for _, name in ipairs { 'nvim', 'tmux', 'pi', 'pizza' } do
+    for _, p in ipairs {
+      { foreground = { name = name } },
+      { foreground = { name = 'bash' }, ancestors = { { name = name } } },
+      { foreground = { argv0 = '/usr/local/bin/' .. name } },
+    } do
       process, events, focus = p, {}, nil
       navigate_action(key)
       assert(not focus and #events == 2)

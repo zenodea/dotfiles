@@ -1,10 +1,15 @@
 # Pi — the palette renders as a pi theme named "dotfiles", which pi hot-reloads
 # from ~/.pi/agent/themes, so a running session re-themes itself.
-# No third-party packages: everything pi loads beyond itself is in extensions/ here.
+# No third-party packages: everything pi loads beyond itself comes from pi-config/,
+# a submodule (github.com/zenodea/pi-config).
 
 render() {
   local agent_dir="$HOME/.pi/agent"
+  local src="$APP_DIR/pi-config"
   mkdir -p "$agent_dir/extensions"
+  # pi-config's own install.sh links its theme file here; writing through that
+  # link would edit the submodule, so the link goes first.
+  [[ -L "$agent_dir/themes/dotfiles.json" ]] && rm "$agent_dir/themes/dotfiles.json"
   generate theme.json "$agent_dir/themes/dotfiles.json"
 
   # Rendered, not linked: pi writes into settings.json (lastChangelogVersion, /settings,
@@ -40,12 +45,17 @@ if rendered != current:
     os.replace(tmp, path)
 PY
 
-  # adhd.ts reads rules/; ctrl+h/j/k/l keybindings; model overrides; extensions.
-  pi_link "$APP_DIR/rules" "$agent_dir/rules"
-  pi_link "$APP_DIR/keybindings.json" "$agent_dir/keybindings.json"
-  pi_link "$APP_DIR/models.json" "$agent_dir/models.json"
+  if [[ ! -d "$src/extensions" ]]; then
+    note "! pi-config submodule is empty: run dotfiles --sync"
+    return 0
+  fi
+  # adhd.ts reads rules/; ctrl+h/j/k/l keybindings; shortcuts; model overrides; extensions.
+  pi_link "$src/rules" "$agent_dir/rules"
+  pi_link "$src/keybindings.json" "$agent_dir/keybindings.json"
+  pi_link "$src/shortcuts.json" "$agent_dir/shortcuts.json"
+  pi_link "$src/models.json" "$agent_dir/models.json"
   local item
-  for item in "$APP_DIR"/extensions/*; do
+  for item in "$src"/extensions/*; do
     pi_link "$item" "$agent_dir/extensions/$(basename "$item")"
   done
   # Links left behind by extensions deleted from here.

@@ -1,5 +1,5 @@
 -- Rex key bindings, laid out like herdr's [keys]: C-a prefix, - and _ to split,
--- C-a h/j/k/l to move. Bare ctrl+h/j/k/l cross nvim windows and Rex panes.
+-- C-a h/j/k/l to move. Bare ctrl+h/j/k/l go to apps that handle them, or move Rex panes.
 -- Rex doesn't watch this file: C-a r (or `rex config reload`) after editing.
 
 local terminal = "com.superlogical.terminal"
@@ -82,7 +82,7 @@ rex.action{
       local name = process.name or ""
       local invoked = (process.argv0 or ""):match("([^/]+)$") or ""
       return name == "nvim" or invoked == "nvim" or name:match("^tmux") or invoked == "tmux"
-        or name == "pi" or invoked == "pi"
+        or name == "pi" or invoked == "pi" or name == "pizza" or invoked == "pizza"
     end
     local forward = not p or not p.foreground or takes_keys(p.foreground)
     for _, process in ipairs(p and p.ancestors or {}) do forward = forward or takes_keys(process) end

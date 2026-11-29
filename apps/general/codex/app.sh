@@ -80,7 +80,7 @@ PY
 
   local agents="$codex_home/AGENTS.md"
   python3 - "$agents" \
-    "adhd=$APP_DIR/../pi/rules/adhd.md" "delegation=$APP_DIR/delegation.md" <<'PY'
+    "adhd=$APP_DIR/../pi/pi-config/rules/adhd.md" "delegation=$APP_DIR/delegation.md" <<'PY'
 import sys
 from pathlib import Path
 

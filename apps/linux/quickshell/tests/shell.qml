@@ -63,10 +63,11 @@ ShellRoot {
                 if (Quickshell.env("TEST_ZEN_RESTORE") === "1") {
                     root.check(Panels.hidden, "Zen mode must survive a shell restart");
                     root.check(Panels.windowRounding === Metrics.frameRadius, "restored Zen mode must keep rounded corners");
+                    root.check(Panels.windowGap * 2 === Metrics.strip, "restored Zen mode must keep the gap between windows");
                     Panels.openLauncher("apps");
                     root.check(Panels.hidden && !Panels.anyOpen, "restarting the shell must not bypass Zen mode");
                     Panels.toggleZen();
-                    root.check(!Panels.hidden && Panels.windowRounding === 0, "the explicit Zen toggle must restore normal mode");
+                    root.check(!Panels.hidden && Panels.windowRounding === 0 && Panels.edgeGap === Metrics.strip, "the explicit Zen toggle must restore normal mode");
                     console.log("PASS: Zen mode persists across shell restarts");
                     Qt.quit();
                     return;
@@ -134,6 +135,7 @@ ShellRoot {
                 Panels.toggleZen();
                 root.check(Panels.hidden && !Panels.anyOpen && !Popouts.open && !trayMenu.visible, "Zen mode must close every shell panel, popout, and tray menu");
                 root.check(Panels.windowRounding === Metrics.frameRadius, "Zen mode must round window corners");
+                root.check(Panels.windowGap * 2 === Metrics.strip, "Zen mode must space windows by the edge padding");
 
                 const openers = [
                     () => Panels.toggleDrawer("dashboard"),
@@ -158,7 +160,7 @@ ShellRoot {
                 }
 
                 Panels.toggleZen();
-                root.check(!Panels.hidden && Panels.windowRounding === 0, "only the explicit Zen toggle must restore normal mode");
+                root.check(!Panels.hidden && Panels.windowRounding === 0 && Panels.edgeGap === Metrics.strip, "only the explicit Zen toggle must restore normal mode");
                 Panels.toggleControls("controls");
                 root.check(Panels.controls, "controls must work again outside Zen mode");
                 Panels.close();

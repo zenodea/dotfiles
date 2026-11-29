@@ -5,6 +5,10 @@ cmd_update() {
     echo "==> Pulling latest dotfiles..."
     git -C "$DOTFILES" pull --ff-only
     git -C "$DOTFILES" submodule update --init wallpapers
+    # pi-config follows its main branch, not the pinned commit: a pin that lags
+    # behind must never roll pi back. `dotfiles save` records the new pin.
+    git -C "$DOTFILES" submodule update --init --remote --merge apps/general/pi/pi-config \
+        || echo "! pi-config not updated; pull it by hand in apps/general/pi/pi-config"
 
     local theme
     theme="$(current_theme)"

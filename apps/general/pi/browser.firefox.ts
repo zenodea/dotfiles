@@ -1,56 +1,69 @@
 /**
- * Browser - the agent drives a Chromium of its own.
+ * Browser - the agent drives a browser of its own (Zen, the Firefox one).
  *
- * /browser turns it on and off (remembered in <agent dir>/browser.json). While
- * it is on, the status line says "browser" and the agent has the browser_*
- * tools; while the browser is open, colours run through the word's letters.
+ * /browser turns it on and off; the choice is remembered in <agent dir>/browser.json.
+ * While it is on, the status line says "browser" and the agent has the browser_*
+ * tools. While the browser is open, a dot breathes next to that word.
  *
- * Fresh: it opens on the first tool call with a new, empty profile
- * (<agent dir>/browser-profiles/<pi's pid>) that is deleted when the session
- * ends. The agent never sees my everyday browser, is logged in nowhere and
- * leaves no cookies behind; each pi session has its own. Downloads go to
- * <agent dir>/browser-downloads.
+ * The browser opens on the first tool call and closes when the session ends or
+ * /browser is turned off. Every time, it starts from nothing: a new, empty profile
+ * (<agent dir>/browser-profiles/<pi's pid>) that is deleted when it closes. So the
+ * agent never sees my everyday browser, is logged in nowhere, and leaves no
+ * cookies or history behind; and each pi session has a browser of its own.
+ * Every page in it carries the agent's pointer: an arrow in pi's colour that
+ * is always there. It floats while idle, on a path that never repeats,
+ * and glides to whatever the agent clicks or types into, so I can follow it by
+ * eye. It moves like a hand would: further takes longer, the path bends a
+ * little, the page scrolls only when the target is out of view, and text
+ * arrives as keystrokes.
+ * What it downloads goes to <agent dir>/browser-downloads, not my Downloads folder.
  *
- * Watched: there is no window. The page is drawn in a terminal pane beside pi
- * (kitty graphics), anew whenever it changes, and I can use it there: click,
- * type, scroll, alt+arrows for back and forward, F5. What I select with the
- * mouse is copied to my clipboard. Closing the pane (ctrl+c) closes the browser.
- * None of what I do there is recorded or shown to the model, so that is where
- * I log in or answer an "are you human" check. The agent's pointer, an arrow
- * in pi's colour, floats on every page and glides to what it clicks or types
- * into. /browser watch switches between the pane and a real window.
+ * There is no window to look at: Zen runs without one, and its page is drawn in
+ * a terminal pane beside pi (kitty graphics), several times a second while
+ * something on it moves. I can use the page there as well: click, type,
+ * scroll, go back; the page reacts to my mouse resting on it, and the mouse
+ * cursor takes the shape the page asks for. None of that is recorded or shown to the model, so the pane
+ * is where I log in when a site needs it. A pane is something every Rex client
+ * can show, so the agent can be watched from wherever the session is open.
+ * /browser watch switches between that pane and a real window.
  *
- * Quick: a model turn takes seconds and the browser milliseconds, so
- * browser_act runs several steps in one call, answers with only the lines of
- * the page that changed, and waits exactly as long as the page is busy.
+ * A model turn takes seconds and the browser takes milliseconds, so the tools
+ * are built to need few turns and few tokens: browser_act runs several clicks
+ * and keystrokes in one call, answers with only the lines of the page that
+ * changed, and waits for exactly as long as the page is busy.
  *
- * Seen: each browser_* call in the transcript says what the browser did since
- * the last one (pages, requests, where data was sent, popups, downloads;
- * ctrl+o lists it), and <agent dir>/browser.log keeps every request and all
- * the agent's JavaScript for a week. Password fields are not recorded.
+ * Nothing the window does goes unseen. Each browser_* call in the transcript
+ * says what happened since the one before it: the page it went to, how many
+ * requests went to how many sites, where data was sent, popups, downloads.
+ * ctrl+o lists it. Every request, and all the JavaScript the agent ran, is
+ * also written to <agent dir>/browser.log, which keeps a week. What goes into
+ * a password field is not recorded there.
  *
- * Fenced: it cannot reach this machine, my home network or Tailscale (its one
- * road out is a proxy in this file; /browser allow host:port lets one address
- * through for the session). On Linux it runs in a bubblewrap box with none of
- * my files or environment. Nothing shaped like a key is typed, opened or run.
- * guard.ts sends its JavaScript, the first visit to a site and long typed
- * text to the permission judge, yolo or not.
+ * What it can reach is fenced in four ways. It cannot connect to this machine,
+ * my home network or my Tailscale network: its one road out is a proxy in this
+ * file that refuses those (/browser allow host:port lets one through for the
+ * session, for my own dev server). On Linux it runs in a bubblewrap box that
+ * holds none of my files and none of my environment. Nothing shaped like a
+ * key, and no value of my environment's secrets, is typed, opened or run. And
+ * guard.ts sends its three ways of carrying something out (JavaScript, the
+ * first visit to a site, long text typed into a page) to the permission
+ * judge, yolo or not.
  *
- * Talks the Chrome DevTools Protocol over a pipe only this process holds: no
- * port, no Playwright, no packages. BROWSER_BIN names another Chromium. To
- * sites it gives the name it would have with a window, not "headless": the
- * ones that turn robots away would otherwise turn away a browser I sit at.
- * Not yet: iframes, file uploads, drag and drop.
+ * Talks WebDriver BiDi to Zen's --remote-debugging-port over a plain
+ * WebSocket: no Playwright, no driver, no packages.
+ *
+ * Not yet: iframes, file uploads, drag and drop, Zen's own UI (workspaces,
+ * split view). Logging in: that needs a way to hand the page a password that
+ * the model never sees.
  */
 
 import { type ChildProcess, spawn } from "node:child_process";
 import { lookup } from "node:dns/promises";
-import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, type WriteStream, writeFileSync } from "node:fs";
+import { createWriteStream, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, type WriteStream, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { type AddressInfo, BlockList, createServer, isIP, type Server, type Socket, connect as tcp } from "node:net";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
-import type { Readable, Writable } from "node:stream";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { StringEnum } from "@earendil-works/pi-ai";
 import { type ExtensionAPI, type ExtensionContext, getAgentDir, type Theme } from "@earendil-works/pi-coding-agent";
@@ -58,16 +71,13 @@ import { hyperlink, Text } from "@earendil-works/pi-tui";
 import { type Static, type TSchema, Type } from "typebox";
 
 const STATE_FILE = join(getAgentDir(), "browser.json");
-// Each pi has its browser's profile in here, under its own process id, and beside it the socket of its
-// pane. Both exist only while that browser runs; what a pi that died left behind goes at the next start.
+// Each pi has its browser's profile in here, under its own process id. It exists only while that browser runs.
 const PROFILES = join(getAgentDir(), "browser-profiles");
 const PROFILE = join(PROFILES, String(process.pid));
-const WATCH_SOCKET = join(PROFILES, `${process.pid}.sock`);
-// Chromium itself: BROWSER_BIN, or the first of the usual places that has one.
-const BROWSER_BIN =
-	process.env.BROWSER_BIN ??
-	["/usr/lib/chromium/chromium", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome-stable", "/Applications/Chromium.app/Contents/MacOS/Chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find((path) => existsSync(path)) ??
-	"chromium";
+// Zen writes its remote-control address here once it is listening.
+const ENDPOINT = join(PROFILE, "WebDriverBiDiServer.json");
+const ZEN_APP = process.env.ZEN_APP ?? (process.platform === "darwin" ? "/Applications/Zen.app" : join(homedir(), ".local/opt/zen"));
+const ZEN_BIN = join(ZEN_APP, process.platform === "darwin" ? "Contents/MacOS/zen" : "zen");
 const DOWNLOADS = join(getAgentDir(), "browser-downloads");
 const LOG_FILE = join(getAgentDir(), "browser.log");
 // When the log is opened, entries older than LOG_KEEP_DAYS go, and past LOG_MAX_BYTES its older half goes too.
@@ -84,10 +94,20 @@ for (const [net, bits] of [["::", 127], ["fc00::", 7], ["fe80::", 10], ["ff00::"
 const KEY_SHAPES =
 	/sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|-----BEGIN [A-Z ]*PRIVATE KEY-----|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\./;
 const ENV_SECRETS = Object.entries(process.env).flatMap(([name, value]) => (/KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL/i.test(name) && value && value.length >= 12 ? [{ name, value }] : []));
-// Inside the box, Chromium's home folder: empty, and gone with the box.
+// Inside the box, Zen's home folder: empty, and gone with the box.
 const BOX_HOME = "/home/agent";
-// What every tab is asked to report: its pages loading, its errors, its requests.
-const DOMAINS = ["Page", "Runtime", "Network", "Log"];
+// What the window reports about itself, beyond tabs opening and closing.
+const WATCHED = [
+	"browsingContext.navigationStarted",
+	"browsingContext.domContentLoaded",
+	"browsingContext.navigationFailed",
+	"browsingContext.userPromptOpened",
+	"browsingContext.downloadWillBegin",
+	"network.beforeRequestSent",
+	"network.responseCompleted",
+	"network.fetchError",
+	"log.entryAdded",
+];
 const COMMAND_MS = 30_000;
 // After an action: the page counts as settled once nothing has moved for QUIET_MS.
 // A page load gets LOAD_MS to produce its DOM, requests the page then makes get FETCH_MS.
@@ -95,13 +115,12 @@ const QUIET_MS = 120;
 const FETCH_MS = 2500;
 const LOAD_MS = 10_000;
 // Requests whose answer can change what the page says. Images, styles and fonts are not waited for.
-const CONTENT = new Set(["Document", "Script", "XHR", "Fetch"]);
+const CONTENT = new Set(["document", "script", ""]);
 const MAX_CHARS = 20_000;
-// pi's colour in the browser: the pointer.
 const DOT_COLOR = "#ff8a3d";
-// The status line's word while the browser is open: the colour wheel turns once per turnMs, each letter
-// `spread` degrees behind the one before it, redrawn every stepMs.
-const WAVE = { turnMs: 3000, spread: 28, stepMs: 150 };
+// One breath of the status line's dot, and how often it is redrawn.
+const BREATH_MS = 2400;
+const BREATH_STEP_MS = 300;
 // The page's pointer: how long a move takes (a short hop, the longest trip, and what each pixel
 // in between adds), and how long typing into one field may take to look typed, not pasted.
 // Every step waits for its move, so these are also what the visuals cost.
@@ -119,19 +138,18 @@ const DRIFT = {
 // The browser is handed the float a stretch at a time, as points `step` ms apart; a float that starts swells from nothing over `swell` ms.
 const FLOAT = { span: 12_000, step: 120, swell: 1500 };
 const REST: [number, number] = [30, 30];
-// The pane runs WATCH_VIEWER, which only passes bytes between its terminal and WATCH_SOCKET: what it
-// shows and what I do in it are both handled here.
+// /browser watch: the page drawn in a terminal pane. The pane runs WATCH_VIEWER, which only passes bytes
+// between its terminal and WATCH_SOCKET: what it shows and what I do in it are both handled here.
+const WATCH_SOCKET = join(getAgentDir(), `browser-watch-${process.pid}.sock`);
 const WATCH_VIEWER = join(getAgentDir(), "browser-watch.mjs");
-// Chromium sends a picture of the page whenever the page changes. FRAME_MS is the least time between two that
-// are passed on to the pane; once neither the agent nor I have touched the browser for IDLE_AFTER_MS it is
-// IDLE_FRAME_MS, so a page that never stops moving by itself does not keep the machine busy for nobody.
-const FRAME_MS = 33;
-const IDLE_FRAME_MS = 200;
-const IDLE_AFTER_MS = 10_000;
+// How often the pane is redrawn: while the picture keeps changing or somebody just did something (and for BUSY_MS after), and while nothing is.
+const FRAME_MS = 40;
+const IDLE_FRAME_MS = 250;
+const BUSY_MS = 1500;
 // The page is laid out at least this wide, so a narrow pane still gets a site's desktop version.
 const PAGE_MIN_WIDTH = 1000;
-// One notch of the wheel in the pane, in page pixels.
-const WHEEL_PX = 100;
+// One notch of the wheel in the pane, as Zen is told it (it moves the page about twice as far).
+const WHEEL_PX = 60;
 // Clicking a pane to put the keyboard in it also clicks what is under the mouse: a click this soon after is not passed on.
 const FOCUS_CLICK_MS = 150;
 // In the pane, the pointer comes to rest after this long with nothing to do, so that a page at rest is a picture that stays the same.
@@ -139,33 +157,31 @@ const DOZE_MS = 6000;
 // The scripts below run in their own JavaScript world: they share the page's DOM but not its globals.
 const SANDBOX = "pi";
 
-// How Chromium is started. Its profile is new, so nothing of a first run is to show. It is spoken to over a
-// pipe, not a port. And everything goes out through the proxy in this file, names unresolved, this machine's
-// own addresses included.
-const flags = (proxyPort: number, headless: boolean) => [
-	"--remote-debugging-pipe",
-	`--user-data-dir=${PROFILE}`,
-	// A real window: on a Wayland desktop Chromium has to be told so, since the box holds none of the hints it would go by.
-	...(headless ? ["--headless=new"] : process.env.WAYLAND_DISPLAY ? ["--ozone-platform=wayland"] : []),
-	"--no-first-run",
-	"--no-default-browser-check",
-	"--disable-breakpad",
-	"--disable-sync",
-	"--disable-component-update",
-	"--disable-background-networking",
-	"--password-store=basic",
-	"--disable-features=Translate,MediaRouter",
-	// Without this every page is told "a program drives this browser", and many then refuse it even with me at the pane.
-	"--disable-blink-features=AutomationControlled",
-	`--proxy-server=socks5://127.0.0.1:${proxyPort}`,
-	"--proxy-bypass-list=<-loopback>",
-	"--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
-	// The roads that would go around a proxy: QUIC, and calls between browsers.
-	"--disable-quic",
-	"--webrtc-ip-handling-policy=disable_non_proxied_udp",
-	"--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-	"about:blank",
-];
+// Written to the profile's user.js on every start, so this is the place to change them.
+// A new profile would otherwise open on Zen's welcome tour, and a killed one on "restore session?".
+const prefs = (proxyPort: number) =>
+	Object.entries({
+		"zen.welcome-screen.seen": true,
+		"browser.sessionstore.resume_from_crash": false,
+		// 2: save into browser.download.dir, without asking.
+		"browser.download.folderList": 2,
+		"browser.download.dir": DOWNLOADS,
+		"browser.download.useDownloadDir": true,
+		// Everything goes out through the proxy in this file, names unresolved, this machine's own addresses included.
+		"network.proxy.type": 1,
+		"network.proxy.socks": "127.0.0.1",
+		"network.proxy.socks_port": proxyPort,
+		"network.proxy.socks_version": 5,
+		"network.proxy.socks_remote_dns": true,
+		"network.proxy.no_proxies_on": "",
+		"network.proxy.allow_hijacking_localhost": true,
+		// The roads that would go around a proxy: calls between browsers, and name lookups of Zen's own.
+		"media.peerconnection.enabled": false,
+		"network.dns.disablePrefetch": true,
+		"network.trr.mode": 5,
+	})
+		.map(([name, value]) => `user_pref(${JSON.stringify(name)}, ${JSON.stringify(value)});\n`)
+		.join("");
 
 // pointerAt(x, y): pi's pointer on this page, made with its tip at (x, y) if the page has none yet.
 // It lives in a shadow tree of its own, where the page's style sheets do not reach: a page that
@@ -267,13 +283,28 @@ const CURSOR = `(x, y) => {
 	return el.isContentEditable || (el.matches("input,textarea") && typeof el.selectionStart === "number") ? "text" : "default";
 }`;
 
-// What is selected on the page, as text: in a field, the selected part of what it holds. Never out of a password field.
-const SELECTED = `() => {
-	const el = document.activeElement;
-	if (el?.type === "password") return "";
-	const held = el && typeof el.selectionStart === "number" ? el.value.slice(el.selectionStart, el.selectionEnd) : "";
-	return (held || String(getSelection())).slice(0, 100000);
-}`;
+// Runs beside the browser, given pi's process id, Zen's, the profile and the pane's socket. A pi that
+// dies without closing its browser would leave it running where nobody can see it, with its cookies
+// on disk: this ends it and deletes them. It leaves by itself once pi has closed the browser.
+const WATCHDOG = `const [pi, zen, ...leftovers] = process.argv.slice(1);
+const alive = (pid) => {
+	try {
+		return process.kill(Number(pid), 0);
+	} catch {
+		return false;
+	}
+};
+setInterval(() => {
+	if (alive(pi) && alive(zen)) return;
+	if (alive(pi)) process.exit();
+	try {
+		process.kill(Number(zen), "SIGKILL");
+	} catch {}
+	setTimeout(() => {
+		for (const path of leftovers) require("node:fs").rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+		process.exit();
+	}, 1000);
+}, 2000);`;
 
 // The pane's program, given the socket to join. It puts its terminal back the way it was when the browser, or I, end it.
 const VIEWER = `import { connect } from "node:net";
@@ -416,7 +447,7 @@ const TARGET = `async (n, fromX, fromY) => {
 	${REF}
 	${POINT}
 	${PRESS}
-	return [x, y];
+	return [el, x, y];
 }`;
 
 // Gets a field ready to be typed over. A <select> can't be typed into, so its option is picked here instead.
@@ -439,47 +470,31 @@ const FOCUS = `async (n, text, fromX, fromY) => {
 	return ["focused", x, y, el.type === "password"];
 }`;
 
-// The keys that are not characters, by the name the DOM gives them, with the number pages still read from keyCode.
-const KEY_CODES: Record<string, number> = { Enter: 13, Tab: 9, Backspace: 8, Escape: 27, Delete: 46, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Home: 36, End: 35, PageUp: 33, PageDown: 34 };
-// The same keys as a terminal sends them from the pane, and as typed text spells Enter and Tab.
+// WebDriver's codes for the keys that are not characters.
+const ENTER = "\uE007";
+const KEYS: Record<string, string> = { "\n": ENTER, "\t": "\uE004" };
+const DELETE = "\uE017";
+const [SHIFT, CONTROL, ALT] = ["\uE008", "\uE009", "\uE00A"];
+// The keys of the pane that are not characters: as a terminal sends them, and as WebDriver names them.
 const PANE_KEYS: Record<string, string> = {
-	"\r": "Enter",
-	"\n": "Enter",
-	"\t": "Tab",
-	"\x7f": "Backspace",
-	"\b": "Backspace",
-	"\x1b": "Escape",
-	"\x1b[A": "ArrowUp",
-	"\x1b[B": "ArrowDown",
-	"\x1b[C": "ArrowRight",
-	"\x1b[D": "ArrowLeft",
-	"\x1b[H": "Home",
-	"\x1b[F": "End",
-	"\x1b[5~": "PageUp",
-	"\x1b[6~": "PageDown",
-	"\x1b[3~": "Delete",
+	"\r": ENTER,
+	"\n": ENTER,
+	"\t": "\uE004",
+	"\x7f": "\uE003",
+	"\b": "\uE003",
+	"\x1b": "\uE00C",
+	"\x1b[A": "\uE013",
+	"\x1b[B": "\uE015",
+	"\x1b[C": "\uE014",
+	"\x1b[D": "\uE012",
+	"\x1b[H": "\uE011",
+	"\x1b[F": "\uE010",
+	"\x1b[5~": "\uE00E",
+	"\x1b[6~": "\uE00F",
+	"\x1b[3~": DELETE,
 };
-const MODIFIER = { alt: 1, control: 2, shift: 8 };
 
-// One key going down and coming up, as Chromium wants it told. A character brings itself along as text,
-// unless ctrl or alt make it a command; a named key and a letter bring the code pages look for.
-function keystroke(key: string, modifiers = 0): object[] {
-	const named = KEY_CODES[key];
-	const text = named ? (key === "Enter" ? "\r" : undefined) : modifiers & (MODIFIER.control | MODIFIER.alt) ? undefined : key;
-	const code = named ? { code: key, windowsVirtualKeyCode: named } : /^[a-z]$/i.test(key) ? { code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0) } : {};
-	return [
-		{ type: text ? "keyDown" : "rawKeyDown", key, text, modifiers, ...code },
-		{ type: "keyUp", key, modifiers, ...code },
-	];
-}
-
-// What went wrong in a page, in one line.
-const problem = (details: any) => String(details.exception?.description ?? details.text).replace(/^Error: /, "").split("\n")[0] ?? "";
-
-// session: which tab a command is for; none for the browser as a whole.
-type Link = { send: (method: string, params?: object, session?: string, signal?: AbortSignal) => Promise<any>; close: () => void; alive: () => boolean };
-// A tab: Chromium's own id for it, the script that draws the pointer on its pages, and the moment it is ready to be driven.
-type Tab = { target: string; preload?: string; ready?: Promise<void> };
+type Link = { send: (method: string, params?: object, signal?: AbortSignal) => Promise<any>; close: () => void; alive: () => boolean };
 // One thing the window did. "request" carries what is needed to group it; the rest are just text.
 type Seen = { kind: "opened" | "request" | "failed" | "error" | "popup" | "download"; text: string; host?: string; sends?: boolean };
 // What happened between two browser_* calls, already counted and trimmed for the transcript.
@@ -554,6 +569,16 @@ function summarize(seen: Seen[]): Activity | undefined {
 
 const textResult = (text: string): Result => ({ content: [{ type: "text", text: clip(text) }], details: { chars: text.length } });
 
+// BiDi describes values as { type, value } trees; this turns one back into plain data.
+function plain(remote: any): unknown {
+	if (remote.type === "array" || remote.type === "set" || remote.type === "nodelist") return (remote.value ?? []).map(plain);
+	if (remote.type === "object" || remote.type === "map") {
+		return Object.fromEntries((remote.value ?? []).map(([key, value]: [any, any]) => [typeof key === "string" ? key : String(plain(key)), plain(value)]));
+	}
+	if (remote.type === "undefined" || remote.type === "null") return null;
+	return "value" in remote ? remote.value : `[${remote.type}]`;
+}
+
 // Where a name leads, and whether any of that is LOCAL.
 async function whereIs(host: string): Promise<{ name: string; addresses: string[]; local: boolean }> {
 	const name = host.replace(/^\[|\]$/g, "").toLowerCase();
@@ -612,13 +637,13 @@ function openProxy(allowed: Set<string>, refused: (where: string) => void): Prom
 	return new Promise((resolve, reject) => server.once("error", reject).listen(0, "127.0.0.1", () => resolve(server)));
 }
 
-// How Chromium is run. On Linux, inside a bubblewrap box: its own process list, none of my environment (so
-// none of my keys), and a file system that holds the system's programs, its profile and its downloads, and
+// How Zen is started. On Linux, inside a bubblewrap box: its own process list, none of my environment (so none
+// of my keys), and a file system that holds the system's programs, Zen, its profile and its downloads, and
 // nothing else of mine. A page that breaks out of the browser finds no home folder there. The network is
-// shared, because the proxy is on it. macOS has nothing as simple: there Chromium runs as me.
-// window: it is to show a real window, which needs the desktop's socket.
-function boxed(args: string[], window: boolean): { command: string; args: string[]; env: NodeJS.ProcessEnv } {
-	if (process.platform !== "linux") return { command: BROWSER_BIN, args, env: process.env };
+// shared, because the proxy and pi's own line to Zen are on it. macOS has nothing as simple: there Zen runs as me.
+function boxed(args: string[], headless: boolean): { command: string; args: string[]; env: NodeJS.ProcessEnv } {
+	const shown = headless ? { MOZ_HEADLESS: "1" } : {};
+	if (process.platform !== "linux") return { command: ZEN_BIN, args, env: { ...process.env, ...shown } };
 	const box = ["--unshare-all", "--share-net", "--die-with-parent", "--new-session", "--clearenv", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--dir", BOX_HOME, "--ro-bind", "/usr", "/usr"];
 	// /bin, /lib and their kin are links into /usr on most systems; where they are folders, they come along as they are.
 	for (const name of ["bin", "sbin", "lib", "lib32", "lib64"]) {
@@ -629,18 +654,16 @@ function boxed(args: string[], window: boolean): { command: string; args: string
 		}
 	}
 	for (const path of ["/etc/fonts", "/etc/ssl", "/etc/ca-certificates", "/etc/localtime"]) box.push("--ro-bind-try", path, path);
-	// A Chromium that is not one of the system's programs comes along with its folder.
-	if (!BROWSER_BIN.startsWith("/usr/")) box.push("--ro-bind-try", dirname(BROWSER_BIN), dirname(BROWSER_BIN));
-	box.push("--bind", PROFILE, PROFILE, "--bind", DOWNLOADS, DOWNLOADS);
-	const env: Record<string, string> = { HOME: BOX_HOME, PATH: "/usr/bin:/bin", LANG: process.env.LANG ?? "C.UTF-8" };
+	box.push("--ro-bind", ZEN_APP, ZEN_APP, "--bind", PROFILE, PROFILE, "--bind", DOWNLOADS, DOWNLOADS);
+	const env: Record<string, string> = { HOME: BOX_HOME, PATH: "/usr/bin:/bin", LANG: process.env.LANG ?? "C.UTF-8", ...shown };
 	// A real window needs the desktop's socket, and nothing else of the desktop.
 	const { XDG_RUNTIME_DIR, WAYLAND_DISPLAY } = process.env;
-	if (window && XDG_RUNTIME_DIR && WAYLAND_DISPLAY) {
+	if (!headless && XDG_RUNTIME_DIR && WAYLAND_DISPLAY) {
 		box.push("--ro-bind", join(XDG_RUNTIME_DIR, WAYLAND_DISPLAY), join(XDG_RUNTIME_DIR, WAYLAND_DISPLAY));
 		Object.assign(env, { XDG_RUNTIME_DIR, WAYLAND_DISPLAY });
 	}
 	for (const [name, value] of Object.entries(env)) box.push("--setenv", name, value);
-	return { command: "bwrap", args: [...box, BROWSER_BIN, ...args], env: process.env };
+	return { command: "bwrap", args: [...box, ZEN_BIN, ...args], env: process.env };
 }
 
 // Stops anything that carries a secret before it reaches the browser. A tripwire for the obvious case, not a filter: a key cut in two passes.
@@ -656,68 +679,50 @@ function noSecret(text: string) {
 	if (what) throw new Error(`Not sent: this contains ${what}. Secrets do not go into the browser.`);
 }
 
-// Chromium's own pipe, on the child's 4th and 5th file handle: one JSON message after another, each
-// ended by a zero byte. Commands go out with an id and their replies come back under it; events have none.
-function attach(child: ChildProcess, onEvent: (method: string, params: any, session?: string) => void): Link {
-	const [out, back] = [child.stdio[3] as Writable | undefined, child.stdio[4] as Readable | undefined];
-	const pending = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>();
-	let lastId = 0;
-	let open = true;
-	let rest = "";
-	const end = () => {
-		open = false;
-		for (const waiter of pending.values()) waiter.reject(new Error("the browser closed"));
-		pending.clear();
-	};
-	back?.setEncoding("utf8");
-	back?.on("data", (chunk: string) => {
-		rest += chunk;
-		if (!chunk.includes("\0")) return;
-		const whole = rest.split("\0");
-		rest = whole.pop() ?? "";
-		for (const text of whole) {
-			const message = JSON.parse(text);
-			if (!message.id) {
-				onEvent(message.method, message.params, message.sessionId);
-				continue;
-			}
+// One WebSocket: commands go out with an id and their replies come back under it; events have no id.
+function connect(url: string, onEvent: (method: string, params: any) => void): Promise<Link> {
+	return new Promise((resolve, reject) => {
+		const ws = new WebSocket(url);
+		const pending = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>();
+		let lastId = 0;
+		ws.onerror = () => reject(new Error(`cannot reach Zen at ${url}`));
+		ws.onclose = () => {
+			for (const waiter of pending.values()) waiter.reject(new Error("the browser closed"));
+			pending.clear();
+		};
+		ws.onmessage = (event) => {
+			const message = JSON.parse(String(event.data));
+			if (message.type === "event") return onEvent(message.method, message.params);
 			const waiter = pending.get(message.id);
 			pending.delete(message.id);
-			if (message.error) waiter?.reject(new Error(message.error.message));
+			if (message.type === "error") waiter?.reject(new Error(`${message.error}: ${message.message}`));
 			else waiter?.resolve(message.result);
-		}
+		};
+		ws.onopen = () =>
+			resolve({
+				alive: () => ws.readyState === WebSocket.OPEN,
+				close: () => ws.close(),
+				send: (method, params = {}, signal) =>
+					new Promise((resolveReply, rejectReply) => {
+						const id = ++lastId;
+						pending.set(id, { resolve: resolveReply, reject: rejectReply });
+						// Esc (the turn's signal) or COMMAND_MS, whichever comes first.
+						const timeout = AbortSignal.timeout(COMMAND_MS);
+						const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
+						stop.addEventListener("abort", () => {
+							if (pending.delete(id)) rejectReply(new Error(`${method} ${signal?.aborted ? "was cancelled" : "timed out"}`));
+						});
+						ws.send(JSON.stringify({ id, method, params }));
+					}),
+			});
 	});
-	for (const end$ of [back, out]) end$?.on("error", end).on("close", end);
-	child.once("error", end).once("exit", end);
-	return {
-		alive: () => open,
-		close: end,
-		send: (method, params = {}, session, signal) =>
-			new Promise((resolveReply, rejectReply) => {
-				if (!open || !out) return rejectReply(new Error("the browser closed"));
-				const id = ++lastId;
-				pending.set(id, { resolve: resolveReply, reject: rejectReply });
-				// Esc (the turn's signal) or COMMAND_MS, whichever comes first.
-				const timeout = AbortSignal.timeout(COMMAND_MS);
-				const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
-				stop.addEventListener("abort", () => {
-					if (pending.delete(id)) rejectReply(new Error(`${method} ${signal?.aborted ? "was cancelled" : "timed out"}`));
-				});
-				out.write(`${JSON.stringify({ id, method, params, sessionId: session })}\0`);
-			}),
-	};
 }
 
-// A word with each letter in its colour of the moment. The colours are soft ones (HSL at 75% saturation,
-// 68% lightness), so they read on a dark and on a light status line.
-function wave(word: string): string {
-	const turn = (Date.now() / WAVE.turnMs) * 360;
-	const letters = [...word].map((letter, at) => {
-		const hue = (((turn - at * WAVE.spread) % 360) + 360) % 360;
-		const [r, g, b] = [0, 8, 4].map((n) => Math.round(255 * (0.68 - 0.24 * Math.max(-1, Math.min(((n + hue / 30) % 12) - 3, 9 - ((n + hue / 30) % 12), 1)))));
-		return `\x1b[38;2;${r};${g};${b}m${letter}`;
-	});
-	return `${letters.join("")}\x1b[39m`;
+// The page dot's colour, from dim to full and back once per BREATH_MS.
+function breathingDot(): string {
+	const level = 0.3 + 0.7 * (0.5 - 0.5 * Math.cos((2 * Math.PI * Date.now()) / BREATH_MS));
+	const [r, g, b] = [1, 3, 5].map((at) => Math.round(parseInt(DOT_COLOR.slice(at, at + 2), 16) * level));
+	return `\x1b[38;2;${r};${g};${b}m●\x1b[39m`;
 }
 
 function loadState(): { enabled: boolean; watch: boolean } {
@@ -773,75 +778,66 @@ function renderResult(result: { content: { type: string; text?: string }[]; deta
 
 export default function (pi: ExtensionAPI) {
 	let { enabled, watch } = loadState();
-	let engine: ChildProcess | undefined;
+	let zen: ChildProcess | undefined;
 	// The browser's road out, and the local host:port pairs I let it reach this session (/browser allow).
 	let proxy: Server | undefined;
 	const allowed = new Set<string>();
-	// link: the pipe to a browser that is ready. wire: the same pipe from the moment it exists, for what happens while the browser starts.
 	let link: Link | undefined;
-	let wire: Link | undefined;
-	// The name each tab is told to give to sites, where Chromium's own would say "headless".
-	let guise: object | undefined;
 	let starting: Promise<Link> | undefined;
-	// The tab being driven, by the id of the session Chromium speaks to it under; and every open tab, oldest first.
+	// The tab being driven (a BiDi "browsing context" id).
 	let tab: string | undefined;
-	const tabs = new Map<string, Tab>();
 	const tools: string[] = [];
 	// What the window did since the last browser_* call reported.
 	let seen: Seen[] = [];
 	// What settle() watches. loading: the driven tab has left its old page and the new one has no DOM yet.
-	// inFlight: requests without an answer yet, with when they left and whether they are CONTENT. lastStir: when any of this last moved.
+	// inFlight: CONTENT requests without an answer yet, with when they left. lastStir: when any of this last moved.
 	let loading = false;
-	const inFlight = new Map<string, { url: string; left: number; content: boolean }>();
+	const inFlight = new Map<string, number>();
 	let lastStir = 0;
-	// Where the pointer's tip is in the window. Each tab has a script that draws it there on every page
-	// it opens; it is registered again after each move, one change at a time (`preloads`).
+	// Where the pointer's tip is in the window. `preload` is the script that draws it there on every
+	// new page; it is registered again after each move, one change at a time (`preloads`).
 	let pointer: [number, number] = [...REST];
+	let preload: string | undefined;
 	let preloads: Promise<unknown> = Promise.resolve();
 
-	const mark = (session: string) => {
+	const movedTo = (open: Link, x: number, y: number) => {
+		pointer = [x, y];
 		preloads = preloads
 			.then(async () => {
-				const page = tabs.get(session);
-				if (!wire || !page) return;
-				const old = page.preload;
-				const source = `(${markers(...pointer, watch ? DOZE_MS : 0)})()`;
-				page.preload = (await wire.send("Page.addScriptToEvaluateOnNewDocument", { source, worldName: SANDBOX, runImmediately: true }, session)).identifier;
-				if (old) await wire.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: old }, session);
+				const old = preload;
+				preload = (await open.send("script.addPreloadScript", { functionDeclaration: markers(x, y, watch ? DOZE_MS : 0), sandbox: SANDBOX })).script;
+				if (old) await open.send("script.removePreloadScript", { script: old });
 			})
 			.catch(() => {});
-		return preloads;
-	};
-	const movedTo = (x: number, y: number) => {
-		pointer = [x, y];
-		return tab ? mark(tab) : preloads;
 	};
 	// /browser watch. viewer: the pane's end of WATCH_SOCKET. pane: its size, in cells and in pixels.
-	// view: the tab whose pictures it is getting, and the page size that fits it.
-	// posing: the pointer is hidden for the agent's own screenshot.
+	// view: the tab that was last fitted to it, and the page size that fits. lastAct: when the agent
+	// or I last did something. posing: the pointer is hidden for the agent's own screenshot.
 	let server: Server | undefined;
 	let viewer: Socket | undefined;
 	let pane: { cols: number; rows: number; width: number; height: number } | undefined;
 	let view: { tab: string; width: number; height: number } | undefined;
+	let lastAct = 0;
 	let posing = false;
 	// The page as the model last read it, to answer the next action with only what changed.
 	let lastRead: { tab?: string; url: string; lines: string[] } | undefined;
 	let log: WriteStream | undefined;
 	let ui: ExtensionContext["ui"] | undefined;
 	let animated = false;
-	let waving: ReturnType<typeof setInterval> | undefined;
+	let breath: ReturnType<typeof setInterval> | undefined;
 
-	// "browser" while the tools are on. While the browser is open its letters run through the colours;
-	// that only moves in the terminal UI, and stops with the browser.
+	// "browser" while the tools are on, with the dot while the browser is open. The dot
+	// only moves in the terminal UI, and stops by itself when the window is closed by hand.
 	const showStatus = () => {
 		const open = enabled && link?.alive() === true;
-		if (waving && !(open && ui)) {
-			clearInterval(waving);
-			waving = undefined;
+		if (breath && !(open && ui)) {
+			clearInterval(breath);
+			breath = undefined;
 		}
 		if (!ui) return;
-		if (open && animated && !waving) waving = setInterval(showStatus, WAVE.stepMs);
-		ui.setStatus("browser", !enabled ? undefined : open ? wave("browser") : ui.theme.fg("accent", "browser"));
+		if (open && !breath && animated) breath = setInterval(showStatus, BREATH_STEP_MS);
+		const label = ui.theme.fg("accent", "browser");
+		ui.setStatus("browser", !enabled ? undefined : open ? `${breathingDot()} ${label}` : label);
 	};
 
 	// One line in browser.log. Opened on first use, private, and started afresh once it is big.
@@ -873,153 +869,105 @@ export default function (pi: ExtensionAPI) {
 		write(`${item.kind.padEnd(8)} ${full}`);
 	};
 
-	// One picture of the driven tab, sent to the pane as a kitty image laid over the last, which is removed
-	// only then: replacing an image in place leaves the pane empty for a moment, and it flashes. Chromium
-	// sends its next picture once this one is acknowledged, and that holds it to the pane's pace: the pane
-	// must have taken this one in, and acknowledgements go out no closer together than FRAME_MS.
-	let image = 1;
-	let ackAt = 0;
-	// When the agent or I last did something in the browser.
-	let touched = 0;
-	const onFrame = (session: string, frame: { data: string; sessionId: number }) => {
-		const [mine, size] = [viewer, pane];
-		const ack = () => void wire?.send("Page.screencastFrameAck", { sessionId: frame.sessionId }, session).catch(() => {});
-		if (!mine || !size || session !== view?.tab || posing) return ack();
-		const old = image;
-		image = 3 - image;
-		// 2026: the terminal shows the frame only once all of it has arrived.
-		let out = "\x1b[?2026h\x1b[H";
-		for (let at = 0; at < frame.data.length; at += 4096) {
-			const head = at ? "" : `a=T,f=100,i=${image},p=1,q=2,C=1,c=${size.cols},r=${size.rows},`;
-			out += `\x1b_G${head}m=${at + 4096 < frame.data.length ? 1 : 0};${frame.data.slice(at, at + 4096)}\x1b\\`;
-		}
-		const due = (ackAt = Math.max(Date.now(), ackAt + (Date.now() - touched < IDLE_AFTER_MS ? FRAME_MS : IDLE_FRAME_MS)));
-		mine.write(`${out}\x1b_Ga=d,d=I,i=${old},q=2\x1b\\\x1b[?2026l`, () => setTimeout(ack, Math.max(0, due - Date.now())));
-	};
-
-	const onEvent = (method: string, params: any, session?: string) => {
-		if (method.startsWith("Target.") || method.startsWith("Page.frame") || method.startsWith("Network.")) lastStir = Date.now();
+	const onEvent = (method: string, params: any) => {
+		if (method.startsWith("browsingContext.context") || method.startsWith("browsingContext.navigation") || method.startsWith("network.")) lastStir = Date.now();
 		switch (method) {
-			case "Page.screencastFrame":
-				return session ? onFrame(session, params) : undefined;
-			// A tab, whether I opened it or a click did: it is made ready, and becomes the one driven.
-			case "Target.attachedToTarget": {
-				if (params.targetInfo.type !== "page") return;
-				const mine: string = params.sessionId;
-				const page: Tab = { target: params.targetInfo.targetId };
-				tabs.set(mine, page);
-				tab = mine;
+			// Follow a tab that a click opened; forget the driven tab when it closes. Frames have a parent and are ignored.
+			case "browsingContext.contextCreated":
+				if (params.parent) return;
+				tab = params.context;
 				loading = false;
-				// Told to behave as the tab in front: without that, keys reach a page only once it has been clicked.
-				const asks = [...DOMAINS.map((domain) => wire?.send(`${domain}.enable`, {}, mine)), wire?.send("Emulation.setFocusEmulationEnabled", { enabled: true }, mine)];
-				if (guise) asks.push(wire?.send("Emulation.setUserAgentOverride", guise, mine));
-				page.ready = Promise.all(asks)
-					.then(() => mark(mine))
-					.then(
-						() => {},
-						() => {},
-					);
 				return;
-			}
-			case "Target.detachedFromTarget":
-				tabs.delete(params.sessionId);
-				if (tab === params.sessionId) tab = undefined;
+			case "browsingContext.contextDestroyed":
+				if (!params.parent && tab === params.context) tab = undefined;
 				return;
-			// The tab's own frame (it carries the tab's id) leaves for another page.
-			case "Page.frameStartedNavigating":
-				if (session !== tab || params.frameId !== tabs.get(session ?? "")?.target || /sameDocument/i.test(params.navigationType)) return;
+			case "browsingContext.navigationStarted":
+				if (params.context !== tab) return;
 				loading = true;
 				if (/^https?:/.test(params.url)) note({ kind: "opened", text: params.url });
 				return;
-			case "Page.domContentEventFired":
-				if (session === tab) loading = false;
+			case "browsingContext.domContentLoaded":
+			case "browsingContext.navigationFailed":
+				if (params.context === tab) loading = false;
 				return;
-			case "Network.requestWillBeSent": {
-				const { method: verb, url, postData, headers } = params.request;
+			case "network.beforeRequestSent": {
+				const { method: verb, url, bodySize, destination, request } = params.request;
 				if (!/^https?:/.test(url)) return;
-				// A page may leave requests unanswered for good; they must not pile up here.
-				if (inFlight.size > 5000) inFlight.clear();
-				inFlight.set(params.requestId, { url, left: Date.now(), content: CONTENT.has(params.type) });
+				if (CONTENT.has(destination ?? "")) inFlight.set(request, Date.now());
 				const sends = !/^(GET|HEAD|OPTIONS)$/.test(verb);
-				const bytes = postData?.length ?? Number(headers?.["Content-Length"] ?? 0);
-				const body = sends && bytes ? ` (${size(bytes)})` : "";
+				const body = sends && bodySize ? ` (${size(bodySize)})` : "";
 				return note({ kind: "request", text: `${verb} ${brief(url)}${body}`, host: new URL(url).host, sends }, `${verb} ${url}${body}`);
 			}
-			case "Network.responseReceived":
+			case "network.responseCompleted":
+				inFlight.delete(params.request.request);
 				if (params.response.status >= 400) note({ kind: "failed", text: `${params.response.status} ${brief(params.response.url)}` }, `${params.response.status} ${params.response.url}`);
 				return;
-			case "Network.loadingFinished":
-			case "Network.loadingFailed": {
-				const url = inFlight.get(params.requestId)?.url;
-				inFlight.delete(params.requestId);
-				// A request the page itself gave up on, as when it is left for another, is not a failure.
-				if (method.endsWith("Failed") && url && !params.canceled) note({ kind: "failed", text: `${brief(url)}: ${params.errorText}` }, `${url}: ${params.errorText}`);
+			case "network.fetchError":
+				inFlight.delete(params.request.request);
+				return note({ kind: "failed", text: `${brief(params.request.url)}: ${params.errorText}` }, `${params.request.url}: ${params.errorText}`);
+			case "log.entryAdded":
+				if (params.level === "error") note({ kind: "error", text: String(params.text).slice(0, 200) });
 				return;
-			}
-			case "Log.entryAdded":
-				if (params.entry.level === "error") note({ kind: "error", text: String(params.entry.text).slice(0, 200) });
-				return;
-			case "Runtime.exceptionThrown":
-				return note({ kind: "error", text: problem(params.exceptionDetails).slice(0, 200) });
-			// An alert or confirm holds its page up until it is answered: it is dismissed.
-			case "Page.javascriptDialogOpening":
-				void wire?.send("Page.handleJavaScriptDialog", { accept: false }, session).catch(() => {});
+			case "browsingContext.userPromptOpened":
 				return note({ kind: "popup", text: `${params.type}: "${String(params.message).slice(0, 200)}" (dismissed)` });
-			case "Browser.downloadWillBegin":
+			case "browsingContext.downloadWillBegin":
 				// A download starts out as a page load, but the page never changes.
-				loading = false;
+				if (params.context === tab) loading = false;
 				seen = seen.filter((item) => !(item.kind === "opened" && item.text === params.url));
 				return note({ kind: "download", text: `${params.suggestedFilename} from ${brief(params.url)}, saved in ${tilde(DOWNLOADS)}` }, `${params.suggestedFilename} from ${params.url}, saved in ${DOWNLOADS}`);
 		}
 	};
 
 	async function start(): Promise<Link> {
-		// What is left of a pi that no longer runs: it died before it could delete its browser's profile.
+		// Profiles whose pi no longer runs were cut off before anything could delete them (a power cut).
 		mkdirSync(PROFILES, { recursive: true, mode: 0o700 });
-		for (const left of readdirSync(PROFILES)) {
-			let running = Number.parseInt(left, 10) !== process.pid;
+		for (const owner of readdirSync(PROFILES)) {
+			let running = owner !== String(process.pid);
 			try {
-				process.kill(Number.parseInt(left, 10), 0);
+				process.kill(Number(owner), 0);
 			} catch {
 				running = false;
 			}
-			if (!running) rmSync(join(PROFILES, left), { recursive: true, force: true });
+			if (!running) rmSync(join(PROFILES, owner), { recursive: true, force: true });
 		}
 		mkdirSync(PROFILE);
 		mkdirSync(DOWNLOADS, { recursive: true });
 		const road = await openProxy(allowed, (where) => note({ kind: "failed", text: `refused: ${where} is on this machine or its own network` }));
 		proxy = road;
+		writeFileSync(join(PROFILE, "user.js"), prefs((road.address() as AddressInfo).port));
 
-		const run = boxed(flags((road.address() as AddressInfo).port, watch), !watch);
-		// detached: its own process group, so a ctrl+c meant for pi never reaches it. The two pipes are Chromium's
-		// line to pi, and its lifeline: when pi dies, however suddenly, they close and Chromium quits.
-		const child = spawn(run.command, run.args, { detached: true, stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"], env: run.env });
+		const address = (): string | undefined => {
+			try {
+				const { ws_host, ws_port } = JSON.parse(readFileSync(ENDPOINT, "utf8"));
+				return `ws://${ws_host}:${ws_port}/session`;
+			} catch {
+				return undefined;
+			}
+		};
+		// detached: its own process group, so a ctrl+c meant for pi never reaches it.
+		const run = boxed(["--no-remote", "--profile", PROFILE, "--remote-debugging-port", "0"], watch);
+		const child = spawn(run.command, run.args, { detached: true, stdio: "ignore", env: run.env });
 		child.unref();
-		engine = child;
+		zen = child;
+		if (child.pid) spawn(process.execPath, ["-e", WATCHDOG, String(process.pid), String(child.pid), PROFILE, WATCH_SOCKET], { detached: true, stdio: "ignore" }).unref();
 		let failed: string | undefined;
-		const fix = run.command === "bwrap" ? "It needs bubblewrap (on Linux the browser only runs boxed in) and a Chromium; BROWSER_BIN names one." : "BROWSER_BIN names a Chromium.";
+		const fix = run.command === "bwrap" ? "Install bubblewrap: on Linux the browser only runs boxed in." : "Set ZEN_APP to Zen's folder.";
 		child.once("error", (error) => (failed = `Cannot run ${run.command} (${error.message}). ${fix}`));
-		child.once("exit", () => (failed ??= `Chromium (${BROWSER_BIN}) quit before it was ready. ${fix}`));
-		// A browser that ends by itself takes its dot with it.
-		child.once("exit", () => setTimeout(showStatus));
-		const next = attach(child, onEvent);
-		wire = next;
-		// Its first answer is the sign that it is up, and says what it calls itself.
-		const { userAgent, product } = await next.send("Browser.getVersion").catch((error) => {
-			throw new Error(failed ?? `Chromium did not start: ${error.message}`);
-		});
-		const brands = [
-			{ brand: "Chromium", version: /\/(\d+)/.exec(product)?.[1] ?? "" },
-			{ brand: "Not?A_Brand", version: "24" },
-		];
-		const platform = process.platform === "darwin" ? "macOS" : "Linux";
-		guise = /Headless/.test(userAgent) ? { userAgent: userAgent.replace("Headless", ""), userAgentMetadata: { brands, platform, platformVersion: "", architecture: "x86", model: "", mobile: false } } : undefined;
-		await next.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: DOWNLOADS, eventsEnabled: true });
-		// From here on every tab reports in as it opens, the one Chromium starts with included: that one is driven first.
-		await next.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true, filter: [{ type: "page" }] });
-		for (let tries = 0; !tab && tries < 100; tries++) await sleep(20);
-		if (tab) await tabs.get(tab)?.ready;
-		else await openTab(next);
+		child.once("exit", () => (failed ??= "Zen quit before it was ready."));
+
+		let url: string | undefined;
+		for (let tries = 0; !(url = address()); tries++) {
+			if (failed) throw new Error(failed);
+			if (tries > 120) throw new Error("Zen did not start within 30 seconds.");
+			await sleep(250);
+		}
+		const next = await connect(url, onEvent);
+		// "dismiss": an alert or confirm would otherwise block every later command.
+		await next.send("session.new", { capabilities: { alwaysMatch: { unhandledPromptBehavior: { default: "dismiss" } } } });
+		await next.send("session.subscribe", { events: ["browsingContext.contextCreated", "browsingContext.contextDestroyed", ...WATCHED] });
+		preload = (await next.send("script.addPreloadScript", { functionDeclaration: markers(...REST, watch ? DOZE_MS : 0), sandbox: SANDBOX })).script;
+		// A tab of its own: the one Zen starts with is its empty placeholder.
+		tab = (await next.send("browsingContext.create", { type: "tab" })).context;
 		link = next;
 		// The browser is still worth having when its pane cannot be opened.
 		if (watch) await openWatch().catch((error) => ui?.notify(`Browser watch: no pane (${error instanceof Error ? error.message : error})`, "warning"));
@@ -1027,41 +975,55 @@ export default function (pi: ExtensionAPI) {
 		return next;
 	}
 
-	// Keeps the pane showing the driven tab for as long as `mine` is the viewer. Chromium sends a picture
-	// whenever that page changes, and only then; this sees to it that the right tab is the one sending,
-	// laid out to the pane's shape, and starts it afresh when either changes, so a page at rest shows at once too.
+	// Draws the pane for as long as `mine` is the viewer: a picture of the driven tab, sent as a kitty
+	// image. The page is first resized to the pane's shape. Each frame is a new image laid over the
+	// last, which is removed only then: replacing one image in place leaves the pane empty for a moment, and it flashes.
 	async function frames(mine: Socket) {
-		let fitted: typeof pane;
+		let last = "";
+		let image = 1;
+		let drawnFor: typeof pane;
+		// The last two pictures differed: something on the page is moving.
+		let moving = false;
 		while (viewer === mine && !mine.destroyed) {
-			const [open, session, size] = [link, tab, pane];
-			if (open?.alive() && session && size && (view?.tab !== session || fitted !== size)) {
-				const width = Math.max(size.width, PAGE_MIN_WIDTH);
-				const height = Math.round((width * size.height) / size.width);
+			const began = Date.now();
+			const [open, context, size] = [link, tab, pane];
+			// Nothing new is sent while the pane is still taking in the last frame: a slow connection gets fewer frames, not a queue.
+			if (open?.alive() && context && size && !posing && !mine.writableLength) {
 				try {
-					if (view && view.tab !== session) await open.send("Page.stopScreencast", {}, view.tab).catch(() => {});
-					await tabs.get(session)?.ready;
-					await open.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }, session);
-					await open.send("Page.stopScreencast", {}, session);
-					view = { tab: session, width, height };
-					fitted = size;
-					await open.send("Page.startScreencast", { format: "png" }, session);
+					const width = Math.max(size.width, PAGE_MIN_WIDTH);
+					const height = Math.round((width * size.height) / size.width);
+					if (view?.tab !== context || view.width !== width || view.height !== height) {
+						await open.send("browsingContext.setViewport", { context, viewport: { width, height } });
+						view = { tab: context, width, height };
+					}
+					const { data } = await open.send("browsingContext.captureScreenshot", { context, format: { type: "image/png" } });
+					moving = data !== last;
+					if (viewer === mine && !posing && (moving || drawnFor !== size)) {
+						// 2026: the terminal shows the frame only once all of it has arrived.
+						const old = image;
+						image = 3 - image;
+						let out = "\x1b[?2026h\x1b[H";
+						for (let at = 0; at < data.length; at += 4096) {
+							const head = at ? "" : `a=T,f=100,i=${image},p=1,q=2,C=1,c=${size.cols},r=${size.rows},`;
+							out += `\x1b_G${head}m=${at + 4096 < data.length ? 1 : 0};${data.slice(at, at + 4096)}\x1b\\`;
+						}
+						mine.write(`${out}\x1b_Ga=d,d=I,i=${old},q=2\x1b\\\x1b[?2026l`);
+						[last, drawnFor] = [data, size];
+					}
 				} catch {
-					// A tab that just closed, or a browser on its way out: the next round sees it.
+					// A tab that just closed, or a window on its way out: the next round sees it.
 				}
 			}
-			await sleep(100);
+			const busy = moving || Date.now() - lastAct < BUSY_MS;
+			await sleep(Math.max(5, (busy ? FRAME_MS : IDLE_FRAME_MS) - (Date.now() - began)));
 		}
 	}
 
 	// What I do in the pane reaches the page as if I sat at the browser: clicks, drags, the wheel, keys.
 	// None of it is written down or shown to the model, so a password typed here is seen by the page alone.
 	// held: my mouse button is down on the page. focusedAt: when the pane last got the keyboard.
-	// pressedAt, clicks: when I last pressed, and how many presses in a row that made. dragged: the mouse moved while held.
-	let dragged = false;
 	let held = false;
 	let focusedAt = 0;
-	let pressedAt = 0;
-	let clicks = 0;
 
 	// Where my mouse rests on the pane, the page is told, so its menus and highlights react; and the
 	// pane's mouse cursor takes the shape the page asks for there: a hand over a link, a bar in a text field.
@@ -1077,9 +1039,10 @@ export default function (pi: ExtensionAPI) {
 			while (spot && link?.alive() && view) {
 				const [atX, atY] = spot;
 				spot = undefined;
-				const session = view.tab;
-				await link.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: atX, y: atY }, session);
-				const wanted = String(await run(link, session, CURSOR, [atX, atY]));
+				const context = view.tab;
+				await link.send("input.performActions", { context, actions: [{ type: "pointer", id: "my-mouse", parameters: { pointerType: "mouse" }, actions: [{ type: "pointerMove", x: atX, y: atY }] }] });
+				const reply = await link.send("script.callFunction", { functionDeclaration: CURSOR, arguments: [atX, atY].map((value) => ({ type: "number", value })), target: { context, sandbox: SANDBOX }, awaitPromise: false });
+				const wanted = String(reply.result?.value ?? "default");
 				// OSC 22: the terminal's own way to be told a cursor shape, by the same names CSS uses.
 				if (wanted !== shape) viewer?.write(`\x1b]22;${(shape = wanted)}\x1b\\`);
 			}
@@ -1089,22 +1052,12 @@ export default function (pi: ExtensionAPI) {
 			asking = false;
 		}
 	};
-
-	// What I have just selected on the page with the mouse goes to my clipboard, the way a terminal copies on
-	// select. OSC 52 is how a program in a terminal hands text to the clipboard, wherever that terminal is shown.
-	const copySelected = async (to: Socket) => {
-		if (!link?.alive() || !view) return;
-		const text = String((await run(link, view.tab, SELECTED).catch(() => "")) ?? "");
-		if (text) to.write(`\x1b]52;c;${Buffer.from(text).toString("base64")}\x07`);
-	};
-
 	const onPane = (from: Socket, data: string) => {
 		const [open, shown, size] = [link, view, pane];
-		touched = Date.now();
-		const act = (method: string, params: object) => void open?.send(method, params, shown?.tab).catch(() => {});
-		const press = (key: string, modifiers = 0) => {
-			for (const event of keystroke(key, modifiers)) act("Input.dispatchKeyEvent", event);
-		};
+		const mouse: object[] = [];
+		const keys: object[] = [];
+		const press = (...chord: string[]) => keys.push(...chord.map((value) => ({ type: "keyDown", value })), ...chord.toReversed().map((value) => ({ type: "keyUp", value })));
+		const act = (method: string, params: object) => void open?.send(method, { context: shown?.tab, ...params }).catch(() => {});
 		// A report or key sequence, alt with a key, or one character.
 		for (const [token] of data.matchAll(/\x1b\[[<0-9;]*[A-Za-z~]|\x1b[^[\x1b]?|[^\x1b]/gu)) {
 			const resized = /^\x1b\[48;(\d+);(\d+);(\d+);(\d+)t$/.exec(token);
@@ -1121,38 +1074,32 @@ export default function (pi: ExtensionAPI) {
 				const x = Math.round(((col - 0.5) / size.cols) * shown.width);
 				const y = Math.round(((row - 0.5) / size.rows) * shown.height);
 				// 64: the wheel. 32: the mouse moved. The low bits: which button, of which only the left one is passed on.
-				if (code & 64) act("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY: code & 1 ? WHEEL_PX : -WHEEL_PX });
+				if (code & 64) act("input.performActions", { actions: [{ type: "wheel", id: "my-wheel", actions: [{ type: "scroll", x, y, deltaX: 0, deltaY: code & 1 ? WHEEL_PX : -WHEEL_PX }] }] });
 				else if (code & 32 && !held) void hoverAt(x, y);
 				else if (code & 3) continue;
 				else if (moused[4] === "m") {
-					if (held) {
-						act("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: clicks });
-						// A drag or a double click selects; a plain click does not, and would copy whatever was selected before.
-						if (dragged || clicks > 1) void copySelected(from);
-					}
+					if (held) mouse.push({ type: "pointerMove", x, y }, { type: "pointerUp", button: 0 });
 					held = false;
 				} else if (code & 32) {
-					dragged = true;
-					act("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "left", buttons: 1 });
-				}
-				else if (Date.now() - focusedAt > FOCUS_CLICK_MS) {
-					// A press soon after the last is a double click, which picks a word.
-					clicks = Date.now() - pressedAt < 400 ? clicks + 1 : 1;
-					pressedAt = Date.now();
-					act("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: clicks });
+					if (held) mouse.push({ type: "pointerMove", x, y });
+				} else if (Date.now() - focusedAt > FOCUS_CLICK_MS) {
+					mouse.push({ type: "pointerMove", x, y }, { type: "pointerDown", button: 0 });
 					held = true;
-					dragged = false;
 				}
 			} else if (token === "\x1b[I") focusedAt = Date.now();
 			else if (token === "\x03") return void from.end();
-			else if (token === "\x1b[1;3D" || token === "\x1b[1;3C") act("Runtime.evaluate", { expression: token.endsWith("D") ? "history.back()" : "history.forward()" });
-			else if (token === "\x1b[15~") act("Page.reload", {});
-			else if (token === "\x1b[Z") press("Tab", MODIFIER.shift);
+			else if (token === "\x1b[1;3D" || token === "\x1b[1;3C") act("browsingContext.traverseHistory", { delta: token.endsWith("D") ? -1 : 1 });
+			else if (token === "\x1b[15~") act("browsingContext.reload", {});
+			else if (token === "\x1b[Z") press(SHIFT, "\uE004");
 			else if (token in PANE_KEYS) press(PANE_KEYS[token] ?? "");
-			else if (token.length === 2 && token[0] === "\x1b") press(token[1] ?? "", MODIFIER.alt);
-			else if (token.length === 1 && token < " ") press(String.fromCharCode(token.charCodeAt(0) + 96), MODIFIER.control);
+			else if (token.length === 2 && token[0] === "\x1b") press(ALT, token[1] ?? "");
+			else if (token.length === 1 && token < " ") press(CONTROL, String.fromCharCode(token.charCodeAt(0) + 96));
 			else if (!token.startsWith("\x1b")) press(token);
 		}
+		if (!open?.alive() || !shown) return;
+		if (mouse.length) act("input.performActions", { actions: [{ type: "pointer", id: "my-mouse", parameters: { pointerType: "mouse" }, actions: mouse }] });
+		if (keys.length) act("input.performActions", { actions: [{ type: "key", id: "my-keys", actions: keys }] });
+		if (mouse.length || keys.length || /\x1b\[</.test(data)) lastAct = Date.now();
 	};
 
 	// Opens the pane beside pi. In Rex that is a split of pi's own block; anywhere else I start the viewer myself.
@@ -1175,14 +1122,7 @@ export default function (pi: ExtensionAPI) {
 			viewer = socket;
 			pane = view = undefined;
 			socket.on("error", () => {});
-			// The pane closed, and not because the browser did or another pane took over: a browser I cannot
-			// see is not left running.
-			socket.on("close", () => {
-				if (viewer !== socket) return;
-				viewer = undefined;
-				ui?.notify("Browser closed with its pane", "info");
-				void stop();
-			});
+			socket.on("close", () => viewer === socket && (viewer = undefined));
 			socket.setEncoding("utf8");
 			socket.on("data", (data: string) => onPane(socket, data));
 			// Its own screen, no cursor; the mouse (1003: every move, click and turn of the wheel) and whether the
@@ -1196,7 +1136,7 @@ export default function (pi: ExtensionAPI) {
 		openPane();
 	}
 
-	// Ends Chromium and deletes everything it knew. Nothing of it is kept, so there is nothing to shut down gently:
+	// Ends Zen and deletes everything it knew. Nothing of it is kept, so there is nothing to shut down gently:
 	// it is killed, and its profile goes once it has stopped writing there.
 	async function discard(child: ChildProcess | undefined) {
 		if (!child) return;
@@ -1208,9 +1148,8 @@ export default function (pi: ExtensionAPI) {
 
 	async function stop() {
 		await starting?.catch(() => {});
-		const [open, child] = [link, engine];
-		link = wire = engine = tab = lastRead = undefined;
-		tabs.clear();
+		const [open, child] = [link, zen];
+		link = zen = tab = lastRead = preload = undefined;
 		pointer = [...REST];
 		loading = false;
 		inFlight.clear();
@@ -1235,57 +1174,40 @@ export default function (pi: ExtensionAPI) {
 		starting ??= start()
 			.catch(async (error) => {
 				proxy?.close();
-				await discard(engine);
-				engine = proxy = undefined;
+				await discard(zen);
+				zen = proxy = undefined;
 				throw error;
 			})
 			.finally(() => (starting = undefined));
 		return starting;
 	}
 
-	// The open tabs, oldest first, with what each is showing.
-	async function tabList(open: Link): Promise<{ session: string; target: string; url: string }[]> {
-		const { targetInfos } = await open.send("Target.getTargets");
-		return [...tabs].flatMap(([session, { target }]) => {
-			const info = targetInfos.find((one: { targetId: string }) => one.targetId === target);
-			return info ? [{ session, target, url: String(info.url) }] : [];
-		});
+	// Zen keeps an empty about:blank placeholder that is not a tab anyone can see.
+	async function tabList(open: Link): Promise<{ context: string; url: string }[]> {
+		const { contexts } = await open.send("browsingContext.getTree", { maxDepth: 0 });
+		return contexts.filter((context: { url: string }) => context.url !== "about:blank" || context.context === tab);
 	}
 
-	// A new tab, which becomes the one driven once it has reported in.
-	async function openTab(open: Link, signal?: AbortSignal): Promise<string> {
-		const { targetId } = await open.send("Target.createTarget", { url: "about:blank" }, undefined, signal);
-		for (let tries = 0; tries < 150; tries++) {
-			const found = [...tabs].find(([, page]) => page.target === targetId);
-			if (found) {
-				await found[1].ready;
-				return (tab = found[0]);
-			}
-			await sleep(20);
-		}
-		throw new Error("The new tab did not open.");
-	}
-
-	// The driven tab; once that has closed, the one opened last; with none left, a new one.
+	// The driven tab; once that has closed, the one Zen is showing instead.
 	async function currentTab(open: Link): Promise<string> {
-		if (tab && tabs.has(tab)) return tab;
-		const left = [...tabs.keys()].at(-1);
-		return left ? (tab = left) : openTab(open);
+		if (tab) return tab;
+		for (const { context } of await tabList(open)) {
+			const shown = await open.send("script.evaluate", { expression: "document.visibilityState", target: { context }, awaitPromise: false }).catch(() => undefined);
+			if (shown?.result?.value === "visible") return (tab = context);
+		}
+		return (tab = (await open.send("browsingContext.create", { type: "tab" })).context as string);
 	}
 
-	// Runs one of the scripts above in a tab, in the scripts' own world on its page. That world is asked
-	// for by name, which gives the one the pointer already lives in.
-	async function run(open: Link, session: string, script: string, args: (string | number)[] = [], signal?: AbortSignal): Promise<any> {
-		const { executionContextId } = await open.send("Page.createIsolatedWorld", { frameId: tabs.get(session)?.target, worldName: SANDBOX }, session, signal);
-		const reply = await open.send("Runtime.callFunctionOn", { functionDeclaration: script, executionContextId, arguments: args.map((value) => ({ value })), awaitPromise: true, returnByValue: true }, session, signal);
-		if (reply.exceptionDetails) throw new Error(problem(reply.exceptionDetails));
-		return reply.result.value;
-	}
-
-	// The same, in the driven tab.
+	// Runs one of the scripts above in the driven tab.
 	async function call(script: string, args: (string | number)[] = [], signal?: AbortSignal): Promise<any> {
 		const open = await browser();
-		return run(open, await currentTab(open), script, args, signal);
+		const reply = await open.send(
+			"script.callFunction",
+			{ functionDeclaration: script, arguments: args.map((value) => ({ type: typeof value, value })), target: { context: await currentTab(open), sandbox: SANDBOX }, awaitPromise: true },
+			signal,
+		);
+		if (reply.type === "exception") throw new Error(reply.exceptionDetails.text.replace(/^Error: /, ""));
+		return reply.result;
 	}
 
 	// Waits until the page has finished reacting to an action that began at `since`: a page it is
@@ -1293,12 +1215,12 @@ export default function (pi: ExtensionAPI) {
 	// QUIET_MS. A click that does nothing costs QUIET_MS; a page that never goes quiet costs FETCH_MS.
 	// `from`: when to count the patience for requests from, if later than `since`.
 	async function settle(since: number, from = since) {
-		for (const [id, { left }] of inFlight) if (left < since - 60_000) inFlight.delete(id);
+		for (const [id, left] of inFlight) if (left < since - 60_000) inFlight.delete(id);
 		while (link?.alive()) {
 			await sleep(20);
 			const now = Date.now();
 			if (loading && now - since < LOAD_MS) continue;
-			const fetching = [...inFlight.values()].some(({ left, content }) => content && left >= since);
+			const fetching = [...inFlight.values()].some((left) => left >= since);
 			if ((fetching || now - lastStir < QUIET_MS) && now - from < FETCH_MS) continue;
 			if (now - since >= QUIET_MS) return;
 		}
@@ -1307,7 +1229,7 @@ export default function (pi: ExtensionAPI) {
 	// The driven tab's page as text. After an action (`whole` false) on a page the model has
 	// already read, only what changed: the model still has the rest, and rereading it costs a turn's worth of tokens.
 	async function read(signal: AbortSignal | undefined, whole: boolean, lead = ""): Promise<Result> {
-		const text = (await call(SNAPSHOT, pointer, signal)) as string;
+		const text = (await call(SNAPSHOT, pointer, signal)).value as string;
 		const [title, url, , ...lines] = text.split("\n");
 		const before = lastRead;
 		lastRead = { tab, url: url ?? "", lines };
@@ -1316,53 +1238,29 @@ export default function (pi: ExtensionAPI) {
 	}
 
 	async function click(ref: number, signal?: AbortSignal) {
-		const [x, y] = await call(TARGET, [ref, ...pointer], signal);
+		const [element, x, y] = (await call(TARGET, [ref, ...pointer], signal)).value;
 		const open = await browser();
-		const session = await currentTab(open);
-		// Before the click, so a page the click opens already draws the pointer here.
-		await movedTo(x, y);
-		for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
-			await open.send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 }, session, signal);
-		}
+		// Sent before the click, so a page the click opens already draws the pointer here.
+		movedTo(open, x.value, y.value);
+		const press = [{ type: "pointerMove", x: 0, y: 0, origin: { type: "element", element: { sharedId: element.sharedId } } }, { type: "pointerDown", button: 0 }, { type: "pointerUp", button: 0 }];
+		await open.send("input.performActions", { context: await currentTab(open), actions: [{ type: "pointer", id: "mouse", actions: press }] }, signal);
 	}
 
 	async function type(ref: number, text: string, submit: boolean | undefined, signal?: AbortSignal) {
-		const [how, x, y, hidden] = await call(FOCUS, [ref, text, ...pointer], signal);
-		await movedTo(x, y);
+		const [how, x, y, hidden] = (await call(FOCUS, [ref, text, ...pointer], signal)).value;
+		movedTo(await browser(), x.value, y.value);
 		// The call's own line in the log leaves the text out, because only here is it known what kind of field it went into.
-		write(`   [${ref}] ${how === "picked" ? `picked "${text}"` : hidden ? `a password field: ${text.length} characters, not recorded` : `typed "${text}"`}`);
-		if (how !== "focused") return;
-		const open = await browser();
-		const session = await currentTab(open);
-		const press = (key: string) => Promise.all(keystroke(key).map((event) => open.send("Input.dispatchKeyEvent", event, session, signal)));
+		write(`   [${ref}] ${how.value === "picked" ? `picked "${text}"` : hidden.value ? `a password field: ${text.length} characters, not recorded` : `typed "${text}"`}`);
+		if (how.value !== "focused") return;
 		// The field's old content is selected, so typing replaces it; typing nothing deletes it.
-		const keys = [...text.replaceAll("\r", "")].map((char) => PANE_KEYS[char] ?? char);
+		const keys = [...text.replaceAll("\r", "")].map((char) => KEYS[char] ?? char);
+		if (!keys.length) keys.push(DELETE);
 		// A beat between keys so the text is seen arriving, within TYPING_MS for the whole field. Long text goes in at once.
-		const beat = Math.min(12, Math.floor(TYPING_MS / Math.max(keys.length, 1)));
-		if (!keys.length) await press("Delete");
-		else if (beat < 2) await open.send("Input.insertText", { text }, session, signal);
-		else {
-			for (const key of keys) {
-				await press(key);
-				await sleep(beat);
-			}
-		}
-		if (submit) await press("Enter");
-	}
-
-	// Opens an address in a tab. Chromium answers once the new page is on its way; settle() then waits for
-	// its DOM and for what its scripts fetch, not for its images.
-	async function go(open: Link, session: string, url: string, signal?: AbortSignal) {
-		const since = Date.now();
-		loading = true;
-		const reply = await open.send("Page.navigate", { url }, session, signal).catch((error) => ({ errorText: String(error.message), loaderId: "none" }));
-		// Nothing loads when only the part after the # differs, and a download never becomes a page.
-		if (!reply.loaderId || reply.errorText === "net::ERR_ABORTED") loading = false;
-		else if (reply.errorText) {
-			loading = false;
-			throw new Error(`${url} did not open: ${reply.errorText}`);
-		}
-		await settle(since, Date.now());
+		const beat = Math.min(12, Math.floor(TYPING_MS / keys.length));
+		const strokes = keys.flatMap((value) => [{ type: "keyDown", value }, { type: "keyUp", value }, ...(beat >= 2 ? [{ type: "pause", duration: beat }] : [])]);
+		if (submit) strokes.push({ type: "keyDown", value: ENTER }, { type: "keyUp", value: ENTER });
+		const open = await browser();
+		await open.send("input.performActions", { context: await currentTab(open), actions: [{ type: "key", id: "keyboard", actions: strokes }] }, signal);
 	}
 
 	const localRefusal = (where: string) => `${where} is on this machine or its own network, which this browser may not reach. Only the user can let it through, with /browser allow ${where}`;
@@ -1409,10 +1307,10 @@ export default function (pi: ExtensionAPI) {
 					throw error;
 				}
 				write(`── ${name} ${String((options.logged ?? options.summary)(params) ?? "")}`.trimEnd());
-				touched = Date.now();
+				lastAct = Date.now();
 				try {
 					const result = await options.run(params, signal);
-					touched = Date.now();
+					lastAct = Date.now();
 					const activity = summarize(seen);
 					seen = [];
 					return { ...result, details: { ...result.details, activity } };
@@ -1430,8 +1328,8 @@ export default function (pi: ExtensionAPI) {
 		name: "navigate",
 		description: "Open a URL in the browser tab you are driving. Returns the page as text, with a number in [brackets] before everything that can be clicked or typed into.",
 		guidelines: [
-			"Use browser_navigate and the other browser_ tools only when a page needs a real browser: JavaScript, a login, clicking or filling forms. Search with web_search and read plain pages with web_fetch: they are cheaper, and search engines put a human check in front of this browser.",
-			"The browser_ tools drive a browser of your own that the user watches. It starts empty every session: it is logged in nowhere and nothing in it is kept. The user can click and type in it too. If a page needs an account, or asks to prove a human is there, ask the user to do that in the browser themselves, then carry on; do not try to get past such a check yourself. Never ask for a password in the chat: what they type to you is stored and leaves their machine.",
+			"Use browser_navigate and the other browser_ tools when a page needs a real browser: JavaScript, a login, clicking or filling forms. For plain reading, web_fetch is cheaper.",
+			"The browser_ tools drive a browser of your own that the user watches. It starts empty every session: it is logged in nowhere and nothing in it is kept. The user can click and type in it too. If a page needs an account, ask the user to log in there themselves, then carry on. Never ask for a password in the chat: what they type to you is stored and leaves their machine.",
 			"Put every step you can already see into one browser_act call: fill all the fields of a form and click its button in one go, not one call per field.",
 		],
 		parameters: Type.Object({ url: Type.String({ description: "http(s) URL" }) }),
@@ -1439,7 +1337,10 @@ export default function (pi: ExtensionAPI) {
 		async run(params, signal) {
 			const url = await webUrl(params.url);
 			const open = await browser();
-			await go(open, await currentTab(open), url, signal);
+			const since = Date.now();
+			// "interactive": as soon as the page has its DOM. settle() then waits for what its scripts fetch, not for its images.
+			await open.send("browsingContext.navigate", { context: await currentTab(open), url, wait: "interactive" }, signal);
+			await settle(since, Date.now());
 			return read(signal, true);
 		},
 	});
@@ -1504,7 +1405,7 @@ export default function (pi: ExtensionAPI) {
 			posing = true;
 			await show(0);
 			const shot = await open
-				.send("Page.captureScreenshot", { format: "jpeg", quality: 80 }, await currentTab(open), signal)
+				.send("browsingContext.captureScreenshot", { context: await currentTab(open), format: { type: "image/jpeg", quality: 0.8 } }, signal)
 				.finally(() => show(1))
 				.finally(() => (posing = false));
 			return { content: [{ type: "image", data: shot.data, mimeType: "image/jpeg" }], details: { chars: 0 } };
@@ -1520,10 +1421,9 @@ export default function (pi: ExtensionAPI) {
 		summary: (args) => (args.code?.includes("\n") ? `\n${args.code}` : args.code),
 		async run(params, signal) {
 			const open = await browser();
-			const reply = await open.send("Runtime.evaluate", { expression: params.code, awaitPromise: true, returnByValue: true, userGesture: true }, await currentTab(open), signal);
-			if (reply.exceptionDetails) throw new Error(problem(reply.exceptionDetails));
-			// What cannot be sent as data (a function, an element) is at least named.
-			const value = "value" in reply.result ? reply.result.value : (reply.result.description ?? null);
+			const reply = await open.send("script.evaluate", { expression: params.code, target: { context: await currentTab(open) }, awaitPromise: true }, signal);
+			if (reply.type === "exception") throw new Error(reply.exceptionDetails.text);
+			const value = plain(reply.result);
 			return textResult(typeof value === "string" ? value : JSON.stringify(value, null, 1));
 		},
 	});
@@ -1543,21 +1443,19 @@ export default function (pi: ExtensionAPI) {
 			const picked = async () => {
 				const found = (await tabList(open))[(params.index ?? 0) - 1];
 				if (!found) throw new Error(`No tab ${params.index}: list the tabs first`);
-				return found;
+				return found.context;
 			};
 			if (params.action === "new") {
-				await go(open, await openTab(open, signal), url ?? "", signal);
+				tab = (await open.send("browsingContext.create", { type: "tab" }, signal)).context;
+				await open.send("browsingContext.navigate", { context: tab, url, wait: "complete" }, signal);
 			} else if (params.action === "select") {
-				const found = await picked();
-				tab = found.session;
-				await open.send("Target.activateTarget", { targetId: found.target }, undefined, signal);
+				tab = await picked();
+				await open.send("browsingContext.activate", { context: tab }, signal);
 			} else if (params.action === "close") {
-				const found = await picked();
-				await open.send("Target.closeTarget", { targetId: found.target }, undefined, signal);
-				for (let tries = 0; tabs.has(found.session) && tries < 50; tries++) await sleep(10);
+				await open.send("browsingContext.close", { context: await picked() }, signal);
 			}
 			const driven = await currentTab(open);
-			return textResult((await tabList(open)).map((page, i) => `${i + 1}${page.session === driven ? " *" : ""} ${page.url}`).join("\n"));
+			return textResult((await tabList(open)).map((context, i) => `${i + 1}${context.context === driven ? " *" : ""} ${context.url}`).join("\n"));
 		},
 	});
 
@@ -1594,6 +1492,8 @@ export default function (pi: ExtensionAPI) {
 				return ctx.ui.notify(`The browser may reach ${what.toLowerCase()} until this session ends`, "info");
 			}
 			if (word === "watch") {
+				// The pane was closed while the browser runs: this brings it back.
+				if (watch && link?.alive() && !viewer) return openPane();
 				const wasOpen = link?.alive() === true;
 				watch = !watch;
 				save();

@@ -3,7 +3,7 @@ render() {
   have claude || [[ -d "$claude_dir" ]] || return 0
   mkdir -p "$claude_dir/output-styles" "$claude_dir/agents" "$claude_dir/themes"
 
-  local rules="$APP_DIR/../pi/rules/adhd.md"
+  local rules="$APP_DIR/../pi/pi-config/rules/adhd.md"
   if [[ -f "$rules" ]]; then
     {
       printf '%s\n' '---' 'name: ADHD' \

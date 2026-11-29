@@ -33,9 +33,9 @@ Singleton {
     property bool launcherHoverBlocked: false
     property bool controlsHoverBlocked: false
 
-    onWindowRoundingChanged: applyWindowRounding()
+    onWindowRoundingChanged: applyWindowStyle()
 
-    Component.onCompleted: applyWindowRounding()
+    Component.onCompleted: applyWindowStyle()
 
     onDrawerPointerChanged: judgeDrawer()
     onLauncherPointerChanged: judgeLauncher()
@@ -61,9 +61,13 @@ Singleton {
 
     readonly property bool anyOpen: drawer || controls || launcher !== ""
     readonly property int windowRounding: hidden ? Metrics.frameRadius : 0
+    readonly property int windowGap: Metrics.strip / 2
+    readonly property int edgeGap: hidden ? 0 : Metrics.strip
 
-    function applyWindowRounding(): void {
-        Hyprland.dispatch(`function() hl.config({ decoration = { rounding = ${windowRounding} } }) end`);
+    onEdgeGapChanged: applyWindowStyle()
+
+    function applyWindowStyle(): void {
+        Hyprland.dispatch(`function() hl.config({ general = { gaps_in = ${windowGap}, gaps_out = ${edgeGap} }, decoration = { rounding = ${windowRounding} } }) end`);
     }
 
     Connections {
@@ -71,7 +75,7 @@ Singleton {
 
         function onRawEvent(event: var): void {
             if (event.name === "configreloaded")
-                root.applyWindowRounding();
+                root.applyWindowStyle();
         }
     }
 

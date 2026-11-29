@@ -124,12 +124,26 @@ link_skills() {
     done < <(skill_dests)
 }
 
+# Easy Effects reads presets from ~/.local/share/easyeffects, not ~/.config, and
+# its ~/.config/easyeffects/db is runtime state that changes every launch. So
+# only the presets are tracked, linked one file at a time.
+link_easyeffects_presets() {
+    local src="$DOTFILES_DIR/apps/linux/easyeffects" kind preset
+    for kind in output input; do
+        for preset in "$src/$kind"/*.json; do
+            [ -e "$preset" ] || continue
+            link "$preset" "$HOME/.local/share/easyeffects/$kind/$(basename "$preset")"
+        done
+    done
+}
+
 link_all() {
     link_apps general
     link_apps "$PLATFORM"
     link_home general
     link_home "$PLATFORM"
     link_skills
+    [ "$PLATFORM" = "linux" ] && link_easyeffects_presets
     link "$DOTFILES_DIR/bin/dotfiles" "$HOME/.local/bin/dotfiles"
     link "$DOTFILES_DIR/bin/rex-edit" "$HOME/.local/bin/rex-edit"
 }
@@ -148,6 +162,13 @@ link_all
 if [ -f "$DOTFILES/.gitmodules" ] && [ -z "$(ls -A "$DOTFILES/wallpapers" 2> /dev/null)" ]; then
     echo "==> Fetching wallpapers..."
     git -C "$DOTFILES" submodule update --init wallpapers
+fi
+
+# Same for pi's config (github.com/zenodea/pi-config): without it pi has no
+# extensions, and Claude Code and Codex have no reply rules to render.
+if [ -f "$DOTFILES/.gitmodules" ] && [ -z "$(ls -A "$DOTFILES/apps/general/pi/pi-config" 2> /dev/null)" ]; then
+    echo "==> Fetching pi-config..."
+    git -C "$DOTFILES" submodule update --init apps/general/pi/pi-config
 fi
 
 # The themed configs are gitignored — they're rendered from templates/ — so a

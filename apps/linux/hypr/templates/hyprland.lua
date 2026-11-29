@@ -19,6 +19,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("awww-daemon")
     hl.exec_cmd("hypridle")
     hl.exec_cmd("hyprsunset")
+    hl.exec_cmd("easyeffects --service-mode --hide-window")
     hl.exec_cmd("systemctl --user start plasma-polkit-agent")
     hl.exec_cmd("hyprctl setcursor Bibata-Modern-Classic 24")
     hl.exec_cmd("pactl set-sink-mute @DEFAULT_SINK@ true")
@@ -30,8 +31,8 @@ local accent = { colors = { "rgb(${PURPLE})", "rgb(${BG_ALT})" }, angle = 90 }
 
 hl.config({
     general = {
-        gaps_in = 0,
-        gaps_out = 0,
+        gaps_in = 4,
+        gaps_out = 8,
         border_size = 0,
         layout = "dwindle",
         allow_tearing = false,

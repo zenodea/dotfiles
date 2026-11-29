@@ -326,7 +326,8 @@ dotfiles --sync                      # re-run install.sh
 I use three coding agents: [pi](https://pi.dev), Claude Code and Codex. pi is
 the one I shape, because an extension can change anything in it. The other two
 only have settings, so they are configured to get as close to pi as those
-settings allow. `apps/general/pi/` is the reference; `claude/` and `codex/`
+settings allow. `apps/general/pi/pi-config/` is the reference, a submodule
+(github.com/zenodea/pi-config); `claude/` and `codex/`
 approximate it. When I change how I want an agent to behave, I change pi first
 and then mirror what the others can express.
 
@@ -341,7 +342,7 @@ What I'm after, in every harness:
 - **Keyboard first, vim everywhere.** A modal prompt, `ctrl+h/j/k/l` in every
   list, and keys to scroll the transcript and jump back to my last message.
 - **Replies shaped for attention.** Result first, progress restated, one next
-  step, no tangents. One rules file, `pi/rules/adhd.md`, feeds all three.
+  step, no tangents. One rules file, `pi/pi-config/rules/adhd.md`, feeds all three.
 - **A judge instead of yolo or prompts.** Fixed rules settle the obvious cases,
   a small model reviews the rest, and I'm asked only about what's left.
 - **Themed like everything else.** The harness follows the dotfiles palette.
@@ -369,8 +370,9 @@ Each harness also gets the shared skills in `skills/`.
 - **tmux**: themed config plus git, popup and sessionizer scripts.
 - **herdr**: tmux-style keys (`ctrl+a` prefix), themed tab bar, git and sessionizer scripts.
 - **pi, Claude Code, Codex**: see [Agent harnesses](#agent-harnesses).
-  `apps/general/pi/` links its extensions, rules, keybindings and vendored
-  forks into `~/.pi/agent` and adds the packages in `packages.txt`;
+  `apps/general/pi/` links the extensions, rules, keybindings and shortcuts
+  of its `pi-config` submodule into `~/.pi/agent`; commit pi changes in the
+  submodule on `main`, then `dotfiles save` records the new pin;
   `claude/` and `codex/` merge their settings into `~/.claude` and `~/.codex`.
 - **Agent skills**: each `skills/<name>/` with a `SKILL.md` is symlinked into
   `~/.claude/skills`, `~/.codex/skills` and `~/.pi/agent/skills`. Add a
