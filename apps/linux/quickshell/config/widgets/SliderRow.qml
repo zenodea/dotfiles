@@ -18,7 +18,7 @@ Item {
     property bool navigable: true
     readonly property bool focused: Nav.current === root
 
-    implicitHeight: 20
+    implicitHeight: Math.max(glyph.implicitHeight, reading.implicitHeight, track.implicitHeight) + 2 * Metrics.gap
 
     function activate(): void {
         root.iconClicked();
@@ -34,10 +34,6 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        anchors.leftMargin: -6
-        anchors.rightMargin: -6
-        anchors.topMargin: -4
-        anchors.bottomMargin: -4
         color: "transparent"
         border.width: root.focused ? Metrics.borderWidth : 0
         border.color: Theme.accent
@@ -47,6 +43,7 @@ Item {
         id: glyph
 
         anchors.left: parent.left
+        anchors.leftMargin: Metrics.itemPadding
         anchors.verticalCenter: parent.verticalCenter
         text: root.icon
         color: root.iconColour
@@ -63,6 +60,7 @@ Item {
         id: reading
 
         anchors.right: parent.right
+        anchors.rightMargin: Metrics.itemPadding
         anchors.verticalCenter: parent.verticalCenter
         horizontalAlignment: Text.AlignRight
         width: 34
@@ -72,6 +70,8 @@ Item {
     }
 
     Slider {
+        id: track
+
         anchors.left: glyph.right
         anchors.right: reading.left
         anchors.leftMargin: 10

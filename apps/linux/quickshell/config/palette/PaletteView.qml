@@ -38,7 +38,9 @@ Rectangle {
             positions: []
         })
 
-    readonly property var results: model.results
+    readonly property bool themePage: model.gridProvider?.id === "themes"
+    property bool lightThemes: false
+    readonly property var results: themePage ? model.results.filter(e => e.item?.light === lightThemes) : model.results
     readonly property var resultView: model.gridPage ? grid : list
     readonly property bool appPage: !!(model.monitorPage || model.settingsPage)
     readonly property alias pageItem: pageBody.item
@@ -62,6 +64,22 @@ Rectangle {
     function selectFirst(): void {
         resultView.currentIndex = results.findIndex(e => e.item?.kind !== "blank");
         resultView.positionViewAtBeginning();
+    }
+
+    function selectTheme(base: string): void {
+        const index = results.findIndex(e => e.item.base === base);
+        if (index < 0) {
+            selectFirst();
+            return;
+        }
+        grid.currentIndex = index;
+        grid.positionViewAtIndex(index, GridView.Contain);
+    }
+
+    function switchThemeMode(): void {
+        const family = current?.item.base ?? "";
+        lightThemes = !lightThemes;
+        selectTheme(family);
     }
 
     function step(by: int): void {
@@ -126,8 +144,11 @@ Rectangle {
         target: root.model
 
         function onScopeChanged(): void {
+            root.lightThemes = false;
             root.reset();
-            if (root.model.gridPage)
+            if (root.themePage)
+                root.selectTheme(root.model.results.find(e => e.item?.current)?.item.base ?? "");
+            else if (root.model.gridPage)
                 grid.selectCurrent();
         }
     }
@@ -253,7 +274,12 @@ Rectangle {
                 Keys.onUpPressed: root.step(-1)
                 Keys.onReturnPressed: root.accept()
                 Keys.onEnterPressed: root.accept()
-                Keys.onTabPressed: root.acting = !root.runner && !root.acting && root.actions.length > 1
+                Keys.onTabPressed: {
+                    if (root.themePage)
+                        root.switchThemeMode();
+                    else
+                        root.acting = !root.runner && !root.acting && root.actions.length > 1;
+                }
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Backspace && text === "" && root.model.scope) {
                         root.model.scope = null;
@@ -324,6 +350,7 @@ Rectangle {
                     if (root.model.settingsPage) return "SETTINGS";
                     if (root.model.monitorPage) return "LIVE MONITOR";
                     if (root.runner) return "OUTPUT";
+                    if (root.themePage) return (root.lightThemes ? "LIGHT THEMES" : "NIGHT THEMES") + (root.results.length ? "" : "  ·  NO MATCHES");
                     if (!root.results.length) return root.model.scope?.live && input.text.trim().length < 2 ? "START TYPING" : "NO RESULTS";
                     if (input.text.trim()) return "RESULTS";
                     if (root.model.scope?.pageCommand) return `ALL ${root.model.scope.label.toUpperCase()}`;
@@ -684,17 +711,18 @@ Rectangle {
                 x: parent.width - width - root.pad
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 16
-                visible: root.current !== null && !root.runner
+                visible: (root.current !== null || root.themePage) && !root.runner
 
                 Hint {
+                    visible: root.current !== null
                     key: "↵"
                     text: root.actions[root.acting ? menu.currentIndex : 0]?.label ?? ""
                 }
 
                 Hint {
-                    visible: root.actions.length > 1
+                    visible: root.themePage || root.actions.length > 1
                     key: "Tab"
-                    text: "Actions"
+                    text: root.themePage ? (root.lightThemes ? "Night" : "Light") : "Actions"
                 }
             }
         }

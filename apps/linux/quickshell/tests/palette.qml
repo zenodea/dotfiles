@@ -36,7 +36,7 @@ ShellRoot {
             }), "launcher ignores grid padding");
             launcher.mode = "themes";
             launcher.query = "light";
-            check(launcher.results.length === 1 && launcher.results[0].base === "kanagawa", "launcher filters themes by substring");
+            check(launcher.results.length === 2 && launcher.results[0].base === "kanagawa", "launcher filters themes by substring");
             view.input.text = "kana";
         },
         () => {
@@ -60,22 +60,27 @@ ShellRoot {
         () => {
             check(search.gridPage && search.scope === ThemeProvider && view.input.text === "", "Enter opens a clean Themes page");
             check(Panels.hidden && Panels.palette && !Panels.anyOpen, "browsing stays in the palette in Zen");
-            check(view.resultView.count === 5 && view.resultView.flow === GridView.FlowLeftToRight, "theme grid scrolls vertically");
+            check(view.resultView.count === 4 && view.resultView.flow === GridView.FlowLeftToRight, "theme grid scrolls vertically");
             check(!view.actions.some(a => a.label.includes("Pin")), "private catalog items cannot be pinned to Home");
-            check(search.results.map(e => e.item.name).join() === ThemeProvider.results("").map(i => i.name).join(), "usage does not reorder the theme page");
-            check(view.current?.item.current && view.current?.title === "Kanagawa Light", "grid selects and marks the current theme");
+            check(view.results.map(e => e.item.name).join() === ThemeProvider.results("").filter(i => !i.light).map(i => i.name).join(), "night grid keeps original order");
+            check(!view.lightThemes && view.current?.title === "Kanagawa" && !view.current?.item.current, "Theme starts on night even when the active variant is light");
             keys.keyClick(Qt.Key_Right, Qt.NoModifier, 0);
             check(view.current?.title === "Ayu", "Right moves one tile");
             keys.keyClick(Qt.Key_H, Qt.ControlModifier, 0);
-            check(view.current?.title === "Kanagawa Light", "Ctrl+H moves left");
+            check(view.current?.title === "Kanagawa", "Ctrl+H moves left");
             keys.keyClick(Qt.Key_J, Qt.ControlModifier, 0);
             check(view.current?.title === "Nord", "Ctrl+J moves down");
             keys.keyClick(Qt.Key_K, Qt.ControlModifier, 0);
-            check(view.current?.title === "Kanagawa Light", "Ctrl+K moves up");
+            check(view.current?.title === "Kanagawa", "Ctrl+K moves up");
             keys.keyClick(Qt.Key_L, Qt.ControlModifier, 0);
             check(view.current?.title === "Ayu" && !view.input.text, "Ctrl+L moves right without typing");
-            view.input.text = "light";
-            check(view.resultView.count === 1 && view.current?.title === "Kanagawa Light", "typing filters the grid");
+            keys.keyClick(Qt.Key_Tab, Qt.NoModifier, 0);
+            check(view.lightThemes && !view.acting && view.current?.title === "Ayu Light", "Tab selects the matching light variant without opening actions");
+            view.input.text = "kana";
+            check(view.resultView.count === 1 && view.current?.item.current, "current light variant is marked");
+            keys.keyClick(Qt.Key_Tab, Qt.NoModifier, 0);
+            check(view.current?.title === "Kanagawa" && view.input.text === "kana", "Tab returns to night without clearing the filter");
+            keys.keyClick(Qt.Key_Tab, Qt.NoModifier, 0);
             keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
             check(!search.scope && view.input.text === "" && !search.query && Panels.palette, "Escape returns from a filtered grid to empty Home");
             keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
@@ -83,8 +88,10 @@ ShellRoot {
             Panels.togglePalette();
             view.input.text = "themes";
             if (first().opens === ThemeProvider) keys.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
+            check(!view.lightThemes, "reopening Theme always starts on night");
             view.input.text = "ayu";
-            if (search.gridPage && view.current?.title === "Ayu" && Dotfiles.repo === Quickshell.shellDir)
+            keys.keyClick(Qt.Key_Tab, Qt.NoModifier, 0);
+            if (search.gridPage && view.current?.title === "Ayu Light" && Dotfiles.repo === Quickshell.shellDir)
                 keys.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
             check(Panels.hidden && !Panels.palette && !Panels.anyOpen, "applying the selected tile dismisses only the palette");
             search.scope = null;
@@ -252,7 +259,7 @@ ShellRoot {
         running: true
         onTriggered: {
             Dotfiles.repo = Quickshell.shellDir;
-            Dotfiles.themes = ["kanagawa", "kanagawa-light", "ayu", "gruvbox", "nord"].map(name => ({ name }));
+            Dotfiles.themes = ["kanagawa", "kanagawa-light", "ayu", "ayu-light", "gruvbox", "nord"].map(name => ({ name }));
             Dotfiles.wallpapers = Array.from({length: 205}, (_, i) => ({name: `${205-i}.png`, label: `Picture ${205-i}`, thumb: ""}));
             Dotfiles.fonts = [{name: "Mono A"}, {name: "Mono B"}];
             Dotfiles.textFonts = [{name: "Book", family: "Book"}];

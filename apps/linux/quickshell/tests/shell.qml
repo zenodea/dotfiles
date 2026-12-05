@@ -4,6 +4,7 @@ import Quickshell.Networking
 import qs.controls
 import qs.services
 import qs.style
+import qs.widgets
 
 ShellRoot {
     id: root
@@ -48,6 +49,22 @@ ShellRoot {
         implicitWidth: 380
         implicitHeight: 200
 
+        Toggle {
+            id: radio
+            anchors.bottom: level.top
+            width: parent.width
+            icon: "󰖩"
+            label: "Wi-Fi"
+        }
+
+        SliderRow {
+            id: level
+            anchors.bottom: parent.bottom
+            width: parent.width
+            icon: "󰕾"
+            valueText: "100%"
+        }
+
         WifiPicker {
             id: wifi
             width: parent.width
@@ -73,6 +90,13 @@ ShellRoot {
                     return;
                 }
                 root.check(!Panels.hidden, "a fresh compositor session must start outside Zen mode");
+
+                const labels = level.children.filter(c => c.text !== undefined);
+                root.check(labels.length === 2 && labels.every(c => c.x >= Metrics.itemPadding && c.x + c.width <= level.width - Metrics.itemPadding && c.y >= Metrics.gap && c.y + c.height <= level.height - Metrics.gap), "slider icons and values must sit inside the focus border with padding");
+
+                const icon = radio.children.find(c => c.text === radio.icon);
+                const switchTrack = radio.children.find(c => c.clip);
+                root.check(icon.x >= Metrics.itemPadding && radio.width - switchTrack.x - switchTrack.width >= Metrics.itemPadding, "switch icon and track must not touch the focus border");
 
                 // Replace only the test instance's model; never connect to a real network.
                 const repeater = wifi.children.find(item => typeof item.itemAt === "function");

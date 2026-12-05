@@ -104,7 +104,8 @@ installed and themed, and the `rofi-dotfiles` and `rofi-power` scripts in
   masked field, not search. Home shows the commands, not their contents.
   Inside a page, type to filter, move with arrows or `Ctrl H/J/K/L`, and press
   Esc for a clean Home search.
-  In a preview grid, Enter applies the selection and closes the palette.
+  Theme starts in night mode. Tab switches between night and light previews
+  without changing your desktop. Enter applies the selected variant.
 - **Launcher** (bottom): apps, themes, fonts, wallpapers and a session page.
 - **Drawer** (left): dashboard (clock, weather, notifications, system stats,
   top processes, per-process network traffic) and an in-depth page (every

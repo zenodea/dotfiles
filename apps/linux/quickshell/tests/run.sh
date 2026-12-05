@@ -41,4 +41,4 @@ printf 'kanagawa-light\n' >"$fixture/.current-theme"
 printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$@" >> "$XDG_STATE_HOME/theme-calls"' >"$fixture/bin/dotfiles"
 chmod +x "$fixture/bin/dotfiles"
 XDG_STATE_HOME="$fixture/state" PIPEWIRE_RUNTIME_DIR="/run/user/$(id -u)" run_test 'PASS: palette search, scopes, toggles, pins, and command output'
-diff -u <(printf '%s\n' --theme ayu) "$fixture/state/theme-calls"
+diff -u <(printf '%s\n' --theme ayu-light) "$fixture/state/theme-calls"

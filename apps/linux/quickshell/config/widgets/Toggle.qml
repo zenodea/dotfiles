@@ -15,7 +15,7 @@ Item {
     property bool navigable: true
     readonly property bool focused: Nav.current === root
 
-    implicitHeight: 34
+    implicitHeight: Math.max(34, Math.max(glyph.implicitHeight, caption.implicitHeight, track.height) + 2 * Metrics.gap)
 
     function activate(): void {
         if (root.enabled)
@@ -33,8 +33,6 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        anchors.leftMargin: -6
-        anchors.rightMargin: -6
         color: area.containsMouse && root.enabled ? Theme.alpha(Theme.fg, 0.05) : "transparent"
         border.width: root.focused ? Metrics.borderWidth : 0
         border.color: Theme.accent
@@ -50,6 +48,7 @@ Item {
         id: glyph
 
         anchors.left: parent.left
+        anchors.leftMargin: Metrics.itemPadding
         anchors.verticalCenter: parent.verticalCenter
         text: root.icon
         color: !root.enabled ? Theme.alpha(Theme.muted, 0.4) : root.checked ? Theme.accent : Theme.muted
@@ -63,6 +62,8 @@ Item {
     }
 
     Label {
+        id: caption
+
         anchors.left: glyph.right
         anchors.leftMargin: 10
         anchors.right: track.left
@@ -83,6 +84,7 @@ Item {
         id: track
 
         anchors.right: parent.right
+        anchors.rightMargin: Metrics.itemPadding
         anchors.verticalCenter: parent.verticalCenter
         width: 42
         height: 20
