@@ -30,9 +30,21 @@ Source audit at `48e3ef9`, including local AirPods work noted below. **Extend th
 - `Processes` lists process groups by CPU or RAM. `CPU` shows model, load and logical-core meters. `Network` shows default-route history and per-interface and attributable process traffic. All are read-only, filterable pages. Detail sampling speeds up while they are visible; the full process list is only requested on `Processes`.
 - Other system entries open a vertical [readings page](config/palette/SystemDetailPage.qml): battery, memory, each GPU, disk, temperatures, fans, power draw, uptime and package updates, as available. Enter copies the selected reading or runs its explicit update check.
 - `Wi-Fi`, `Bluetooth` and `VPN` open [connection settings](config/palette/SettingsPage.qml), not toggles. `Input` and `Output` are separate device pickers, each with its own level and mute control. Filter and select settings inside the page; secured Wi-Fi uses a separate masked editor. In Bluetooth, `Pair new device…` starts a 30-second scan and shows nearby devices. Select one to pair; progress, code comparisons and masked PIN/passkey prompts stay in the palette. Esc cancels and returns to Bluetooth; the drawer still uses Blueman.
-- `Power profile` and `Battery` offer the supported power modes. Enter applies the selected mode; browsing never changes it. Battery level, status and remaining time appear only in the live summary, not again as detail rows.
-- `Notes` opens a list. Use ↑/↓ or `Ctrl J/K`, then Enter to edit. Typing starts a new note immediately; its first line is the list title. Blank or whitespace-only notes aren’t kept. `Ctrl+D` deletes the selected note; `Ctrl+Z` in the list undoes that deletion. New notes start in Insert mode, existing notes open in Normal. Use `h/j/k/l`, `w/b`, `0/$` or `gg/G` to move; `dd`/`dw` to delete, `yy`/`yw` to copy, `p` to put, `v` to select and `i`/`a` to type. Esc goes Insert/Visual → Normal → empty Home. Backspace in Normal returns to the note list. Notes live in `${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/palette-notes.json`; an existing `palette-notes.txt` is imported once. Note contents never become launcher queries or history.
+- `Power profile` and `Battery` show the supported power modes together. The tint and “Active” label mark the current mode; the outline marks keyboard focus. Use ←/→ or `Ctrl H/L` to move along the selector. Enter or a click applies the selected mode; browsing never changes it. Battery level, status and remaining time appear only in the live summary, not again as detail rows.
+- `Notes` opens a list. Use ↑/↓ or `Ctrl J/K`, then Enter to edit. Typing starts a new note immediately; its first line is the list title. Blank or whitespace-only notes aren’t kept. `Ctrl+D` deletes the selected note; `Ctrl+Z` in the list undoes that deletion. New notes start in Insert mode, existing notes open in Normal. Esc goes Insert/Visual → Normal → empty Home. Backspace in Normal returns to the note list. Notes live in `${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/palette-notes.json`; an existing `palette-notes.txt` is imported once. Note contents never become launcher queries or history.
 - Use arrows or `Ctrl H/J/K/L`. On Processes, left/right switches the sort; on an audio level, it adjusts volume. On a long table, up/down scrolls through the rows.
+
+### Notes editor keys
+
+Normal and Visual use a block cursor; Insert uses a thin caret. Both shapes follow the theme accent.
+
+| In Normal mode | Keys |
+| --- | --- |
+| Start typing | `i` / `a` before / after the cursor; `I` / `A` at first nonblank / end of line; `o` / `O` on a new line below / above |
+| Move | `h/j/k/l` or arrows, `w/e/b` by word, `0` / `$` to line edges, `gg` / `G` to first / last line |
+| Select | `v` by character; `V` by line. Extend with motions; `o` swaps the moving end. `ggVG` or `Ctrl+A` selects the whole note. |
+| Select a whole unit | `viw` word, `viW` non-space word, `vip` paragraph, `vi"` inside quotes, `va(` around parentheses. `i` means inside; `a` includes surrounding space or delimiters. |
+| Act on the selection | `y` copies, `d` deletes, `c` starts a replacement. The same units work directly: `diw`, `yi"`, `ci(`. `p` puts the last copied/deleted text; `u` undoes an edit. |
 
 ## Design direction: use the palette as the shell in Zen mode
 

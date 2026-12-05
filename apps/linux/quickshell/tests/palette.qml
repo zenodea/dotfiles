@@ -207,6 +207,14 @@ ShellRoot {
                 check(view.pageItem !== null && Monitor.palettePage === opens.monitor && Panels.hidden && !Panels.anyOpen, `${command} loads without opening shell panels`);
                 if (opens.monitor === "system-detail")
                     check(view.pageItem?.entry?.opens.id === opens.id, `${command} resolves the matching live readings`);
+                if (opens.id === "power-profile") {
+                    const before = PowerProfiles.profile;
+                    const firstMode = view.pageItem.selected.profile;
+                    keys.keyClick(Qt.Key_L, Qt.ControlModifier, 0);
+                    check(view.pageItem.selected.profile !== firstMode, "Ctrl+L moves focus along the profile selector");
+                    keys.keyClick(Qt.Key_Left, Qt.NoModifier, 0);
+                    check(view.pageItem.selected.profile === firstMode && before === PowerProfiles.profile, "Left returns focus without applying a profile");
+                }
                 view.input.text = "no-matching-entry";
                 keys.keyClick(Qt.Key_J, Qt.ControlModifier, 0);
                 keys.keyClick(Qt.Key_H, Qt.ControlModifier, 0);

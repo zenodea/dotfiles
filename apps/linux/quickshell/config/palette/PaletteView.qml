@@ -289,7 +289,7 @@ Rectangle {
                         event.accepted = true;
                         return;
                     }
-                    if (!root.acting && (root.model.gridPage || root.model.settingsPage || root.model.monitorPage === "processes")) {
+                    if (!root.acting && (root.model.gridPage || root.model.settingsPage || root.model.monitorPage === "processes" || root.pageItem?.profiles?.length)) {
                         const left = (event.modifiers === Qt.NoModifier && event.key === Qt.Key_Left) || (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_H);
                         const right = (event.modifiers === Qt.NoModifier && event.key === Qt.Key_Right) || (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_L);
                         if (left || right) {
