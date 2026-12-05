@@ -18,12 +18,26 @@ Item {
     readonly property var entry: SystemProvider.entries.find(e => e.opens.id === root.page)
     readonly property string needle: query.trim().toLowerCase()
     readonly property var rows: (entry?.readings ?? []).filter(r => !needle || `${r.label} ${r.value}`.toLowerCase().includes(needle))
-    readonly property var selected: rows[list.currentIndex]
-    readonly property string hint: !rows.length ? "Type to filter readings" : `↑↓ Select  ·  Enter ${selected?.action === "profile" ? "to set profile" : selected?.action === "refresh" ? "to refresh" : "to copy"}  ·  Type to filter`
+    // The profile buttons lead the same navigation order as the readings below them.
+    readonly property var profiles: rows.filter(r => r.action === "profile")
+    property int cursor: 0
+    readonly property var selected: rows[cursor]
+    readonly property string hint: {
+        if (!rows.length) return "Type to filter readings";
+        if (selected?.action === "profile") return "←→ / Ctrl+H/L  Profile  ·  ↑↓ Select  ·  Enter to set profile  ·  Type to filter";
+        return `↑↓ Select  ·  Enter ${selected?.action === "refresh" ? "to refresh" : "to copy"}  ·  Type to filter`;
+    }
 
     function step(by: int): void {
         if (rows.length)
-            list.currentIndex = Math.max(0, Math.min(rows.length - 1, list.currentIndex + by));
+            cursor = Math.max(0, Math.min(rows.length - 1, cursor + by));
+    }
+
+    function horizontal(by: int): bool {
+        if (selected?.action !== "profile")
+            return false;
+        cursor = Math.max(0, Math.min(profiles.length - 1, cursor + by));
+        return true;
     }
 
     function accept(): void {
@@ -41,7 +55,7 @@ Item {
     }
 
     function resetPosition(): void {
-        list.currentIndex = list.count ? 0 : -1;
+        cursor = 0;
         list.positionViewAtBeginning();
     }
 
@@ -51,6 +65,7 @@ Item {
         resetPosition();
     }
     onQueryChanged: resetPosition()
+    onRowsChanged: if (cursor >= rows.length) cursor = Math.max(0, rows.length - 1)
     clip: true
 
     Item {
@@ -109,16 +124,33 @@ Item {
         }
     }
 
+    PowerProfileSelector {
+        id: selector
+
+        anchors.left: summary.left
+        anchors.right: summary.right
+        anchors.top: summary.bottom
+        anchors.topMargin: 12
+        visible: profiles.length > 0
+        profiles: root.profiles
+        cursor: root.cursor
+        onPicked: index => {
+            root.cursor = index;
+            root.accept();
+        }
+    }
+
     ListView {
         id: list
 
         anchors.fill: parent
-        anchors.topMargin: summary.height + 5
+        anchors.topMargin: selector.visible ? selector.y + selector.height + 8 : summary.height + 5
         clip: true
-        model: root.rows.length
+        model: root.rows.length - root.profiles.length
+        currentIndex: count ? Math.max(0, root.cursor - root.profiles.length) : -1
         boundsBehavior: Flickable.StopAtBounds
         keyNavigationEnabled: false
-        highlight: Marker {}
+        highlight: Marker { visible: root.cursor >= root.profiles.length }
         highlightMoveDuration: 60
         highlightMoveVelocity: -1
         highlightResizeDuration: 0
@@ -129,7 +161,8 @@ Item {
             id: reading
 
             required property int index
-            readonly property var dataRow: root.rows[index] ?? ({})
+            readonly property int rowIndex: root.profiles.length + index
+            readonly property var dataRow: root.rows[rowIndex] ?? ({})
 
             width: list.width
             height: 38
@@ -143,7 +176,7 @@ Item {
                 text: reading.dataRow.label ?? ""
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
-                color: list.currentIndex === reading.index ? Theme.fgBright : Theme.fg
+                color: root.cursor === reading.rowIndex ? Theme.fgBright : Theme.fg
             }
 
             Label {
@@ -170,7 +203,7 @@ Item {
 
             TapHandler {
                 onTapped: {
-                    list.currentIndex = reading.index;
+                    root.cursor = reading.rowIndex;
                     root.accept();
                 }
             }
@@ -179,7 +212,7 @@ Item {
 
     Label {
         anchors.centerIn: list
-        visible: list.count === 0
+        visible: !root.rows.length
         text: root.needle ? "No matching readings" : "No readings reported"
         color: Theme.muted
     }
