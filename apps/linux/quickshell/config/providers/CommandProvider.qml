@@ -16,10 +16,10 @@ Singleton {
     readonly property var entries: [
         {
             name: "Notes",
-            sub: "Jot down a note · saved locally",
+            sub: "Open a note or start typing a new one",
             keywords: "scratchpad quick notes jot memo text",
             icon: "󰎞",
-            opens: { notes: true, label: "Notes", pageCommand: "Notes", hint: "Local plain text" }
+            opens: { notes: true, label: "Notes", pageCommand: "Notes", hint: "" }
         },
         {
             name: "Keep awake",

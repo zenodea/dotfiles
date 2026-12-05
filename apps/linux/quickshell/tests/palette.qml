@@ -180,12 +180,16 @@ ShellRoot {
             if (first().opens?.notes) keys.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
         },
         () => {
-            const editor = view.Window.window.activeFocusItem;
-            check(view.notesPage && view.pageItem?.ready && editor?.readOnly === false && !view.input.activeFocus, "opening Notes focuses its writable editor");
+            check(view.notesPage && !view.pageItem?.editing && !view.input.activeFocus, "Notes begins on its list, not the editor or Home search");
+            keys.keyClick(Qt.Key_J, Qt.ControlModifier, 0);
+            check(!view.pageItem?.editing, "Ctrl+J in the list is navigation, not capture");
             keys.keyClick(Qt.Key_X, Qt.NoModifier, 0);
-            check(editor?.text === "x" && !search.query && !view.input.text, "notes are not typed into search");
+            const editor = view.Window.window.activeFocusItem;
+            check(view.pageItem?.editing && editor?.text === "x" && !search.query && !view.input.text, "typing from the list starts a note without losing the first key");
             keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
-            check(!view.pageItem && !search.scope && view.input.activeFocus && Panels.palette, "Escape from Notes returns focus to empty Home");
+            check(view.notesPage && !view.pageItem?.editing, "Escape from the note returns to the list");
+            keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+            check(!view.pageItem && !search.scope && view.input.activeFocus && Panels.palette, "Escape from the list returns focus to empty Home");
             view.input.text = "memory";
         },
         () => {

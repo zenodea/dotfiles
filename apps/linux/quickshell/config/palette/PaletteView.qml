@@ -350,7 +350,7 @@ Rectangle {
                 x: root.pad
                 y: 10
                 text: {
-                    if (root.notesPage) return "SCRATCHPAD";
+                    if (root.notesPage) return root.pageItem?.editing ? "EDIT NOTE" : "NOTES";
                     if (root.model.settingsPage) return "SETTINGS";
                     if (root.model.monitorPage) return "LIVE MONITOR";
                     if (root.runner) return "OUTPUT";

@@ -103,8 +103,9 @@ installed and themed, and the `rofi-dotfiles` and `rofi-power` scripts in
   app volume. `Power profile` and `Battery` let you select a supported power mode.
   Opening settings does not change device state. `Bluetooth` → `Pair new device…`
   shows discovery, pairing progress and confirmations in the palette. Bluetooth
-  PINs and Wi-Fi passwords use masked fields, not search. `Notes` opens a
-  multiline scratchpad that saves locally as you type. Home shows commands, not their contents.
+  PINs and Wi-Fi passwords use masked fields, not search. `Notes` opens a list:
+  use ↑/↓ or `Ctrl J/K` and Enter to edit, or just start typing to create a note.
+  Notes save locally as you type; Esc returns to the list. Home shows commands, not their contents.
   Inside a page, type to filter, move with arrows or `Ctrl H/J/K/L`, and press
   Esc for a clean Home search.
   Theme starts in night mode. Tab switches between night and light previews
