@@ -12,7 +12,8 @@ Item {
     property string query: ""
     signal requestSearchFocus
 
-    readonly property string hint: page === "audio" ? "↑↓ Select  ·  ←→ Volume  ·  Enter mute / select device" : "Type to filter  ·  ↑↓ Select  ·  Enter activate"
+    readonly property bool soundPage: page === "input" || page === "output"
+    readonly property string hint: soundPage ? "↑↓ Select  ·  ←→ Volume  ·  Enter mute / select device" : "Type to filter  ·  ↑↓ Select  ·  Enter activate"
     readonly property var rows: {
         const found = [];
         collect(loader.item, found);
@@ -89,7 +90,7 @@ Item {
             y: 5
             width: flick.width - 2 * x
             active: root.visible
-            sourceComponent: ({ wifi, bluetooth, vpn, audio })[root.page] ?? null
+            sourceComponent: root.soundPage ? audio : ({ wifi, bluetooth, vpn })[root.page] ?? null
         }
 
         TapHandler {
@@ -121,7 +122,7 @@ Item {
         anchors.centerIn: parent
         visible: !loader.item?.visible || !loader.item.implicitHeight
         color: Theme.muted
-        text: root.query.trim() ? "No matching controls" : ({wifi: "No Wi-Fi adapter available", bluetooth: "No Bluetooth adapter available", vpn: "Mullvad VPN is not available", audio: "No audio devices available"})[root.page] ?? ""
+        text: root.query.trim() ? "No matching controls" : ({wifi: "No Wi-Fi adapter available", bluetooth: "No Bluetooth adapter available", vpn: "Mullvad VPN is not available", input: "No input devices available", output: "No output devices available"})[root.page] ?? ""
     }
 
     Component {
@@ -147,6 +148,6 @@ Item {
 
     Component {
         id: audio
-        AudioPicker { matches: root.matches; embedded: true }
+        AudioPicker { matches: root.matches; embedded: true; direction: root.page }
     }
 }

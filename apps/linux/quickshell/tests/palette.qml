@@ -51,6 +51,10 @@ ShellRoot {
             check(!search.candidates.some(e => ["Random theme", "Random wallpaper", "Browse fonts", "Browse wallpapers"].includes(e.title)), "obsolete actions are gone");
             view.input.text = "theme";
             check(first().title === "Theme" && first().opens === ThemeProvider && first().key === "commands:Browse themes", "theme finds the page first and keeps the old pin key");
+            const row = view.resultView.currentItem;
+            const glyph = row?.children.find(c => c.visible && c.text === first().glyph);
+            const caption = row?.children.find(c => c.visible && c.textFormat === Text.StyledText);
+            check(!!glyph && !!caption && caption.x >= glyph.x + glyph.width && caption.width > 0, "Home leaves space between the page icon and its label");
             if (first().opens === ThemeProvider) keys.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
         },
         () => {
@@ -171,12 +175,17 @@ ShellRoot {
                 keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
                 check(!view.pageItem && !view.input.text && !search.query && !Monitor.palettePage, `${command} releases detail sampling and clears search`);
             }
-            for (const id of ["wifi", "bluetooth", "vpn", "audio"]) {
+            check(!ControlProvider.entries.some(e => e.title === "Audio"), "audio has no combined command");
+            for (const id of ["wifi", "bluetooth", "vpn", "input", "output"]) {
                 view.input.text = id;
                 check(first().opens?.settings === id && view.actions[0]?.label === "Open", `${id} opens settings instead of toggling the device`);
                 if (first().opens?.settings !== id) continue;
                 view.accept();
                 check(view.pageItem?.page === id && !Monitor.palettePage && Panels.hidden && !Panels.anyOpen, `${id} is a settings page in Zen, not a drawer`);
+                if (id === "input" || id === "output") {
+                    const labels = view.pageItem.rows.map(r => r.label ?? r.parent.label ?? "");
+                    check(!labels.includes(id === "input" ? "Output volume" : "Microphone input volume"), "audio levels belong to their own page");
+                }
                 view.input.text = "no matches here";
                 keys.keyClick(Qt.Key_Down, Qt.NoModifier, 0);
                 check(!view.pageItem?.current, "no matching setting is actionable");

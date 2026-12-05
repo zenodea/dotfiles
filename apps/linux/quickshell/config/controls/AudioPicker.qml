@@ -10,12 +10,13 @@ Column {
     id: root
 
     property bool embedded: false
+    property string direction: ""
     property var matches: label => true
-    readonly property var nodes: Pipewire.nodes.values.filter(n => n.audio)
+    readonly property var nodes: Pipewire.nodes.values.filter(n => n?.audio)
     readonly property var outputs: nodes.filter(n => n.isSink && !n.isStream)
     readonly property var inputs: nodes.filter(n => !n.isSink && !n.isStream)
     readonly property var hidden: ["speech-dispatcher-dummy"]
-    readonly property var streams: nodes.filter(n => n.isSink && n.isStream && !hidden.includes(n.name))
+    readonly property var streams: nodes.filter(n => n.isStream && n.isSink === (direction !== "input") && !hidden.includes(n.name))
     readonly property PwNode source: Pipewire.defaultAudioSource
     readonly property bool micMuted: source?.audio?.muted ?? false
 
@@ -25,46 +26,11 @@ Column {
         objects: root.nodes
     }
 
-    component Level: Column {
-        id: level
-
-        required property PwNode node
-        required property string label
-
+    AudioLevel {
         width: root.width
-        visible: !!node?.audio && root.matches(label)
-        topPadding: 6
-        spacing: 2
-
-        PopoutLabel {
-            width: parent.width
-            text: level.label
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-        }
-
-        SliderRow {
-            width: parent.width
-            readonly property var audio: level.node?.audio ?? null
-            readonly property bool muted: audio?.muted ?? false
-            icon: level.node && !level.node.isSink ? (muted ? "󰍭" : "󰍬") : (muted ? "󰝟" : "󰕾")
-            iconColour: muted ? Theme.muted : Theme.fg
-            valueText: muted ? "Muted" : `${Math.round(value * 100)}%`
-            value: muted ? 0 : (audio?.volume ?? 0)
-            onIconClicked: { if (audio) audio.muted = !muted; }
-            onMoved: v => {
-                if (audio) {
-                    audio.muted = false;
-                    audio.volume = v;
-                }
-            }
-        }
-    }
-
-    Level {
         node: Pipewire.defaultAudioSink
         label: "Output volume"
-        visible: root.embedded && !!node?.audio && root.matches(label)
+        visible: root.embedded && root.direction !== "input" && !!node?.audio && root.matches(label)
     }
 
     PopoutLabel {
@@ -74,7 +40,7 @@ Column {
 
     Repeater {
         model: ScriptModel {
-            values: root.embedded || root.outputs.length > 1 ? root.outputs : []
+            values: root.direction !== "input" && (root.embedded || root.outputs.length > 1) ? root.outputs : []
         }
 
         PickRow {
@@ -83,17 +49,18 @@ Column {
             width: root.width
             visible: root.matches("Output " + label)
             icon: "󰓃"
-            label: modelData.description || modelData.name
+            label: modelData?.description || modelData?.name || ""
             detail: root.embedded && active ? "Default output" : ""
             active: modelData === Pipewire.defaultAudioSink
             onClicked: Pipewire.preferredDefaultAudioSink = modelData
         }
     }
 
-    Level {
+    AudioLevel {
+        width: root.width
         node: root.source
         label: "Microphone input volume"
-        visible: root.embedded && !!node?.audio && root.matches(label)
+        visible: root.embedded && root.direction !== "output" && !!node?.audio && root.matches(label)
     }
 
     Toggle {
@@ -110,7 +77,7 @@ Column {
 
     Repeater {
         model: ScriptModel {
-            values: root.embedded || root.inputs.length > 1 ? root.inputs : []
+            values: root.direction !== "output" && (root.embedded || root.inputs.length > 1) ? root.inputs : []
         }
 
         PickRow {
@@ -119,7 +86,7 @@ Column {
             width: root.width
             visible: root.matches("Microphone input " + label)
             icon: "󰍬"
-            label: modelData.description || modelData.name
+            label: modelData?.description || modelData?.name || ""
             detail: root.embedded && active ? "Default input" : ""
             active: modelData === Pipewire.defaultAudioSource
             onClicked: Pipewire.preferredDefaultAudioSource = modelData
@@ -131,11 +98,13 @@ Column {
             values: root.streams
         }
 
-        Level {
+        AudioLevel {
             required property PwNode modelData
 
+            width: root.width
             node: modelData
-            label: modelData.properties["application.name"] || modelData.description || modelData.name
+            label: modelData?.properties?.["application.name"] || modelData?.description || modelData?.name || ""
+            visible: !!node?.audio && root.matches(label)
         }
     }
 }
