@@ -37,7 +37,7 @@ Item {
     }
 
     function resetPosition(): void {
-        list.currentIndex = rows.length ? 0 : -1;
+        list.currentIndex = list.count ? 0 : -1;
         list.positionViewAtBeginning();
     }
 

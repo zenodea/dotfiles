@@ -155,25 +155,33 @@ ShellRoot {
             view.input.text = "memory";
         },
         () => {
-            for (const command of ["CPU", "Processes", "Network"]) {
+            const all = SystemProvider.entries;
+            check(all.length > 3 && all.every(e => e.opens?.monitor), "every system command opens a page");
+            for (const {name: command, opens} of all) {
                 view.input.text = command;
                 check(first().title === command && first().opens?.monitor, `${command} is an inline app`);
                 if (!first().opens?.monitor) continue;
                 view.accept();
-                check(view.monitorApp !== null && Monitor.palettePage === command.toLowerCase() && Panels.hidden && !Panels.anyOpen, `${command} loads without opening shell panels`);
+                check(view.pageItem !== null && Monitor.palettePage === opens.monitor && Panels.hidden && !Panels.anyOpen, `${command} loads without opening shell panels`);
+                if (opens.monitor === "system-detail")
+                    check(view.pageItem?.entry?.opens.id === opens.id, `${command} resolves the matching live readings`);
                 view.input.text = "no-matching-entry";
                 keys.keyClick(Qt.Key_J, Qt.ControlModifier, 0);
                 keys.keyClick(Qt.Key_H, Qt.ControlModifier, 0);
                 keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
-                check(!view.monitorApp && !view.input.text && !search.query && !Monitor.palettePage, `${command} releases detail sampling and clears search`);
+                check(!view.pageItem && !view.input.text && !search.query && !Monitor.palettePage, `${command} releases detail sampling and clears search`);
             }
-            view.input.text = "memory";
-            if (Monitor.ready && first().item?.children?.length) {
-                check(first().title === "Memory" && view.actions[0].label === "Show details", "a system row offers its details");
+            for (const id of ["wifi", "bluetooth", "vpn", "audio"]) {
+                view.input.text = id;
+                check(first().opens?.settings === id && view.actions[0]?.label === "Open", `${id} opens settings instead of toggling the device`);
+                if (first().opens?.settings !== id) continue;
                 view.accept();
-                check(search.results[1].indent > 0 && search.results.filter(r => r.indent > 0).length <= 5, "Enter opens a sub-list of at most five");
-                view.accept();
-                check(search.results.every(r => !r.indent), "Enter again closes it");
+                check(view.pageItem?.page === id && !Monitor.palettePage && Panels.hidden && !Panels.anyOpen, `${id} is a settings page in Zen, not a drawer`);
+                view.input.text = "no matches here";
+                keys.keyClick(Qt.Key_Down, Qt.NoModifier, 0);
+                check(!view.pageItem?.current, "no matching setting is actionable");
+                keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                check(!view.pageItem && !search.scope && !view.input.text, "Esc unloads settings and clears search");
             }
             view.input.text = "Processes";
             if (first().opens?.monitor === "processes") view.accept();
@@ -185,9 +193,9 @@ ShellRoot {
             }
             check(Monitor.processes.length > 0 && Monitor.processes.reduce((sum, p) => sum + p.count, 0) === Monitor.count, "Processes requests all name groups from the live sampler");
             keys.keyClick(Qt.Key_L, Qt.ControlModifier, 0);
-            check(view.monitorApp?.sortByRam === true, "Ctrl+L switches the process ranking");
+            check(view.pageItem?.sortByRam === true, "Ctrl+L switches the process ranking");
             view.visible = false;
-            check(!view.monitorApp && Monitor.sampling === "closed" && !Monitor.processes.length, "hiding the palette unloads the app and releases full process data");
+            check(!view.pageItem && Monitor.sampling === "closed" && !Monitor.processes.length, "hiding the palette unloads the app and releases full process data");
             console.log(root.failed ? `FAIL: ${root.failed} palette checks failed` : "PASS: palette search, scopes, toggles, pins, and command output");
             Qt.quit();
         }

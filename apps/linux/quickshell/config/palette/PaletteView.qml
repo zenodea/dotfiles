@@ -34,14 +34,14 @@ Rectangle {
             meter: -1,
             tint: "",
             lit: false,
-            indent: 0,
             mark: "",
             positions: []
         })
 
     readonly property var results: model.results
     readonly property var resultView: model.gridPage ? grid : list
-    readonly property alias monitorApp: monitor.item
+    readonly property bool appPage: !!(model.monitorPage || model.settingsPage)
+    readonly property alias pageItem: pageBody.item
     readonly property var current: {
         const entry = results[resultView.currentIndex];
         return entry?.item?.kind === "blank" ? null : entry ?? null;
@@ -69,8 +69,8 @@ Rectangle {
             pane.scroll(by * rowHeight);
             return;
         }
-        if (monitorApp) {
-            monitorApp.step(by);
+        if (pageItem) {
+            pageItem.step(by);
             return;
         }
         if (model.gridPage && !acting) {
@@ -86,6 +86,10 @@ Rectangle {
     }
 
     function accept(): void {
+        if (pageItem) {
+            pageItem.accept?.();
+            return;
+        }
         if (runner) {
             runner.copy();
             return;
@@ -256,15 +260,16 @@ Rectangle {
                         event.accepted = true;
                         return;
                     }
-                    if (!root.acting && (root.model.gridPage || root.monitorApp?.processes)) {
+                    if (!root.acting && (root.model.gridPage || root.model.settingsPage || root.model.monitorPage === "processes")) {
                         const left = (event.modifiers === Qt.NoModifier && event.key === Qt.Key_Left) || (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_H);
                         const right = (event.modifiers === Qt.NoModifier && event.key === Qt.Key_Right) || (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_L);
                         if (left || right) {
-                            if (root.monitorApp)
-                                root.monitorApp.horizontal(left ? -1 : 1);
-                            else
+                            if (root.model.gridPage) {
                                 grid.step(left ? "left" : "right");
-                            event.accepted = true;
+                                event.accepted = true;
+                            } else if (root.pageItem?.horizontal) {
+                                event.accepted = root.pageItem.horizontal(left ? -1 : 1) !== false;
+                            }
                             return;
                         }
                     }
@@ -316,6 +321,7 @@ Rectangle {
                 x: root.pad
                 y: 10
                 text: {
+                    if (root.model.settingsPage) return "SETTINGS";
                     if (root.model.monitorPage) return "LIVE MONITOR";
                     if (root.runner) return "OUTPUT";
                     if (!root.results.length) return root.model.scope?.live && input.text.trim().length < 2 ? "START TYPING" : "NO RESULTS";
@@ -370,13 +376,29 @@ Rectangle {
         }
 
         Loader {
-            id: monitor
+            id: pageBody
 
             width: parent.width
             height: root.rows * root.rowHeight
-            active: root.visible && root.model.monitorPage !== ""
+            active: root.visible && root.appPage
             visible: active
-            sourceComponent: root.model.monitorPage === "network" ? networkApp : computeApp
+            sourceComponent: root.model.settingsPage ? settingsApp : root.model.monitorPage === "system-detail" ? detailApp : root.model.monitorPage === "network" ? networkApp : computeApp
+
+            Component {
+                id: settingsApp
+                SettingsPage {
+                    page: root.model.settingsPage
+                    query: root.model.query
+                    onRequestSearchFocus: input.forceActiveFocus()
+                }
+            }
+            Component {
+                id: detailApp
+                SystemDetailPage {
+                    page: root.model.scope?.id ?? ""
+                    query: root.model.query
+                }
+            }
 
             Component {
                 id: networkApp
@@ -394,7 +416,7 @@ Rectangle {
         Binding {
             target: Monitor
             property: "palettePage"
-            value: monitor.active ? root.model.monitorPage : ""
+            value: pageBody.active ? root.model.monitorPage : ""
         }
 
         ListView {
@@ -402,7 +424,7 @@ Rectangle {
 
             width: parent.width
             height: root.rows * root.rowHeight
-            visible: !root.runner && !root.model.gridPage && !root.model.monitorPage
+            visible: !root.runner && !root.model.gridPage && !root.appPage
             model: slots
             clip: true
             currentIndex: -1
@@ -463,7 +485,7 @@ Rectangle {
                 Image {
                     id: picture
 
-                    x: root.pad + row.entry.indent
+                    x: root.pad
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !row.entry.card && row.entry.image !== "" && status !== Image.Error
                     source: row.entry.image
@@ -476,7 +498,7 @@ Rectangle {
                 }
 
                 Rectangle {
-                    x: root.pad + 1 + row.entry.indent
+                    x: root.pad + 1
                     anchors.verticalCenter: parent.verticalCenter
                     visible: row.entry.swatch !== null
                     width: 18
@@ -494,7 +516,7 @@ Rectangle {
                 }
 
                 Label {
-                    x: root.pad + row.entry.indent - 2
+                    x: root.pad - 2
                     width: 24
                     anchors.verticalCenter: parent.verticalCenter
                     horizontalAlignment: Text.AlignHCenter
@@ -505,7 +527,7 @@ Rectangle {
                 }
 
                 Label {
-                    x: root.pad + row.entry.indent
+                    x: root.pad
                     width: 20
                     anchors.verticalCenter: parent.verticalCenter
                     horizontalAlignment: Text.AlignHCenter
@@ -517,7 +539,7 @@ Rectangle {
                 }
 
                 Icon {
-                    x: root.pad + row.entry.indent
+                    x: root.pad
                     width: 20
                     anchors.verticalCenter: parent.verticalCenter
                     horizontalAlignment: Text.AlignHCenter
@@ -529,7 +551,7 @@ Rectangle {
 
                 Label {
                     visible: !row.entry.card
-                    x: root.pad + 32 + row.entry.indent
+                    x: root.pad + 32
                     width: (meter.visible ? meter.x : tag.x) - x - 12
                     anchors.verticalCenter: parent.verticalCenter
                     textFormat: Text.StyledText
@@ -648,7 +670,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !root.runner && (root.model.scope !== null || input.text !== "")
                 text: {
-                    if (root.model.monitorPage) return root.monitorApp?.hint ?? "";
+                    if (root.appPage) return root.pageItem?.hint ?? "";
                     if (root.model.gridPage) {
                         const count = root.results.filter(e => e.item.kind !== "blank").length;
                         return `${count} ${count === 1 ? "result" : "results"}   ·   Ctrl H/J/K/L to move`;

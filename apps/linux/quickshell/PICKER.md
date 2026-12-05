@@ -28,12 +28,14 @@ Source audit at `48e3ef9`, including local AirPods work noted below. **Extend th
 
 - Home shows `Theme`, `Wallpaper` and `Font`, never individual catalog entries. Each page scrolls vertically in the original provider order, including mono/text font pairs. Filtering preserves that order; usage and pins do not reorder the grids. The check is the current choice; the border is the selection. Enter applies; Esc returns to Home with empty input. Random theme/wallpaper commands have been removed from the palette.
 - `Processes` lists process groups by CPU or RAM. `CPU` shows model, load and logical-core meters. `Network` shows default-route history and per-interface and attributable process traffic. All are read-only, filterable pages. Detail sampling speeds up while they are visible; the full process list is only requested on `Processes`.
-- Use arrows or `Ctrl H/J/K/L`. On Processes, left/right switches the sort. On a long table, up/down scrolls through the rows.
+- Other system entries open a vertical [readings page](config/palette/SystemDetailPage.qml): battery, memory, each GPU, disk, temperatures, fans, power draw, uptime and package updates, as available. Enter copies the selected reading or runs its explicit update check.
+- `Wi-Fi`, `Bluetooth`, `VPN` and `Audio` open [settings](config/palette/SettingsPage.qml), not toggles. Filter and select settings inside the page; secured Wi-Fi uses a separate masked editor. Pairing a **new** Bluetooth device still uses the explicit manager action. Mute actions remain directly available from Home.
+- Use arrows or `Ctrl H/J/K/L`. On Processes, left/right switches the sort; on an audio level, it adjusts volume. On a long table, up/down scrolls through the rows.
 
 ## Design direction: use the palette as the shell in Zen mode
 
 1. Keep category pages and direct actions in the same window. Esc goes back; Esc at the top dismisses. The [theme provider](config/providers/ThemeProvider.qml) is shared with the original grid launcher.
-2. One possible next page is **Audio** (outputs, inputs, and levels). Keep one-step verbs like `Mute microphone` and `Copy screen` available directly. For a richer interaction such as joining Wi-Fi, reuse the [Wi-Fi picker](config/controls/WifiPicker.qml) behavior inside a palette page, not a link to Controls. Keep passwords out of command input/history.
+2. Keep one-step verbs distinct from category pages. For richer interactions, reuse the existing controls as the [Wi-Fi page](config/controls/WifiPicker.qml) does. Keep passwords out of command input and history.
 3. Test the defining flow with Zen on: `theme` → Theme → filter → apply, plus cancellation/back and keeping catalog entries off Home. Verify that navigation never shows the frame, drawer, or grid and never toggles Zen. Reuse the [offscreen tests](tests/palette.qml); verify focus return on a live session.
 
 Baseline check from the repo root: `dbus-run-session -- bash apps/linux/quickshell/tests/run.sh` passed all three [fixture checks](tests/run.sh) (Wi-Fi/Zen, Zen restart, and palette behavior). This was not a live keyboard or hardware test.

@@ -12,12 +12,12 @@ Scope {
     property var pins: []
 
     property var scope: null
-    property string expanded: ""
 
     readonly property int limit: scope ? 200 : 50
     readonly property var providers: [CalcProvider, AppProvider, WindowProvider, CommandProvider, ControlProvider, MediaProvider, SystemProvider, ScriptProvider, ThemeProvider, FontProvider, WallpaperProvider, SessionProvider, ClipboardProvider, FileProvider, RunProvider, SymbolProvider, WebProvider].filter(p => p.enabled !== false)
     readonly property string monitorPage: scope?.monitor ?? ""
-    readonly property var gridProvider: scope?.pageCommand && !scope.monitor ? scope : null
+    readonly property string settingsPage: scope?.settings ?? ""
+    readonly property var gridProvider: scope?.pageCommand && typeof scope.results === "function" ? scope : null
     readonly property bool gridPage: gridProvider !== null
     readonly property var searched: scope?.pageCommand ? [] : scope ? [scope] : providers.filter(p => !p.scoped && !p.pageCommand)
     readonly property var prefixes: providers.filter(p => p.prefix).map(p => ({
@@ -39,7 +39,6 @@ Scope {
                     tag: p.pageCommand ? "Page ›" : p.prefix ? `Type ${p.prefix}` : "Command",
                     words: p.label,
                     mark: "",
-                    indent: 0,
                     meter: -1,
                     tint: "",
                     lit: false,
@@ -72,7 +71,7 @@ Scope {
                     continue;
                 const byWords = !worded ? 30 : found.words.split(" ").includes(q.toLowerCase()) ? 120 : 90;
                 score = Math.max(title ? title.score : 0, byWords) + (found.provider.weight ?? 0);
-                if (found.opens?.pageCommand && [found.opens.label.toLowerCase(), found.title.toLowerCase()].includes(q.toLowerCase()))
+                if (found.opens?.pageCommand && [found.opens.label.toLowerCase(), found.title.toLowerCase(), found.opens.settings].includes(q.toLowerCase()))
                     score = Infinity;
                 positions = title ? title.positions : [];
             }
@@ -92,20 +91,10 @@ Scope {
                 tag: "Pinned",
                 lit: true
             } : {}));
-        const parent = expanded ? ranked.findIndex(r => r.key === expanded) : -1;
-        if (parent >= 0)
-            ranked.splice(parent + 1, 0, ...(ranked[parent].item?.children ?? []).slice(0, 5).map(i => Object.assign({
-                    positions: []
-                }, entry(ranked[parent].provider, i), {
-                    indent: 22
-                })));
         return answers.concat(ranked, trailing);
     }
 
-    onQueryChanged: {
-        expanded = "";
-        ask();
-    }
+    onQueryChanged: ask()
     onScopeChanged: ask()
 
     function prefixed(first: string): var {
@@ -129,8 +118,7 @@ Scope {
             tag: item.opens ? "Page ›" : item.tag ?? provider.tag,
             words: item.keywords ?? "",
             mark: item.mark ?? "",
-            indent: 0,
-            meter: item.meter ?? -1,
+            meter: item.opens ? -1 : item.meter ?? -1,
             tint: item.tint ?? "",
             lit: item.on === true,
             card: item.card === true,
@@ -166,19 +154,7 @@ Scope {
                 run: () => provider.activate(item)
             }
         ];
-        if (item.children?.length) {
-            const toggle = {
-                label: expanded === entry.key ? "Hide details" : item.more ?? "Show details",
-                stay: true,
-                unlogged: true,
-                run: () => root.expanded = root.expanded === entry.key ? "" : entry.key
-            };
-            if (item.on === undefined)
-                found.unshift(toggle);
-            else
-                found.push(toggle);
-        }
-        if (!provider.fleeting && !provider.pageCommand && !entry.indent)
+        if (!provider.fleeting && !provider.pageCommand)
             found.push(pinAction(entry));
         return found;
     }
@@ -203,7 +179,7 @@ Scope {
     }
 
     function run(entry: var, action: var): void {
-        if (!action.unlogged && !entry.indent && (entry.opens || (!entry.provider.fleeting && !entry.provider.pageCommand))) {
+        if (!action.unlogged && (entry.opens || (!entry.provider.fleeting && !entry.provider.pageCommand))) {
             const used = usage[entry.key]?.n ?? 0;
             usage = Object.assign({}, usage, {
                 [entry.key]: {

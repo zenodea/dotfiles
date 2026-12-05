@@ -15,14 +15,19 @@ mkdir -m 700 "$fixture/runtime"
 export QT_QPA_PLATFORM=offscreen
 export XDG_RUNTIME_DIR="$fixture/runtime"
 export HYPRLAND_INSTANCE_SIGNATURE=quickshell-tests-no-compositor
+export WAYLAND_DISPLAY="$fixture/runtime/no-display"
+export XDG_CACHE_HOME="$fixture/cache"
+mkdir -p "$XDG_CACHE_HOME/dotfiles"
+printf '%s 2 1\n' "$(date +%s)" >"$XDG_CACHE_HOME/dotfiles/updates"
 
 run_test() {
-    timeout 15s qs -p "$fixture" --no-color >"$fixture/output" 2>&1 || {
+    # Settings tests must not scan or change the workstation's radios.
+    timeout 20s dbus-run-session -- sh -c 'export DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"; exec qs -p "$1" --no-color' _ "$fixture" >"$fixture/output" 2>&1 || {
         grep -E 'FAIL:|ERROR|WARN|PASS:' "$fixture/output" || true
         exit 1
     }
     grep -F "$1" "$fixture/output"
-    ! grep -Eq 'FAIL:|ERROR|TypeError|ReferenceError' "$fixture/output"
+    ! grep -E 'FAIL:|ERROR|TypeError|ReferenceError' "$fixture/output" | grep -vF 'quickshell.network: Network will not work. Could not find an available backend.'
 }
 
 run_test 'PASS: Wi-Fi password entry, retries, and sticky Zen mode'
