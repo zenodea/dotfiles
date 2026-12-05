@@ -53,11 +53,17 @@ unlink "$fixture/scripts"
 mkdir "$fixture/scripts"
 cat >"$fixture/scripts/pair-bluetooth.py" <<'PY'
 #!/usr/bin/python3
-import json
+import json, sys
+from pathlib import Path
 for kind, answer in [("confirm", "yes"), ("passkey", "001234")]:
     print(json.dumps({"kind": kind, "text": "Test prompt"}), flush=True)
-    assert json.loads(input()) == {"answer": answer}
+    line = sys.stdin.readline()
+    if line and json.loads(line) == {"cancel": True}:
+        Path(__file__).with_name("canceled").touch()
+        sys.exit(1)
+    assert json.loads(line) == {"answer": answer}
 print(json.dumps({"kind": "success", "text": "Paired"}), flush=True)
 PY
 chmod +x "$fixture/scripts/pair-bluetooth.py"
 run_test 'PASS: inline Bluetooth discovery, confirmation, passkey and result'
+test -f "$fixture/scripts/canceled"

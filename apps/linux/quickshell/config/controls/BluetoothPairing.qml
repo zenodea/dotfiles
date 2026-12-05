@@ -2,8 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls as QQC
-import Quickshell
-import Quickshell.Io
+import qs.services
 import qs.style
 import qs.widgets
 
@@ -20,12 +19,13 @@ Column {
     property string note: ""
     property string deviceName: ""
     property var scanOwner: null
+    property bool ownsPair: false
     readonly property bool browsing: phase === "scanning" || phase === "idle"
     readonly property bool enteringCode: phase === "pin" || phase === "passkey"
     readonly property var nearby: (adapter?.devices.values ?? []).filter(d => d && !d.paired && !d.blocked && matches(`${d.name} ${d.address}`))
 
     function scan(): void {
-        if (!adapter?.enabled || helper.running) return;
+        if (!adapter?.enabled || ownsPair) return;
         phase = "scanning";
         deviceName = "";
         note = "Put the device in pairing mode, then select it below.";
@@ -43,30 +43,29 @@ Column {
     }
 
     function pair(device: var): void {
-        if (!browsing || helper.running || !device || device.paired || device.blocked) return;
+        if (!browsing || BluetoothPairSession.running || !device || device.paired || device.blocked) return;
         stopScan();
         deviceName = device.name || device.address;
         phase = "pairing";
         note = "Waiting for the device…";
-        helper.command = [`${Quickshell.shellDir}/scripts/pair-bluetooth.py`, device.dbusPath];
-        helper.running = true;
+        ownsPair = true;
+        BluetoothPairSession.start(device.dbusPath);
     }
 
     function answer(value: string): void {
-        if (!helper.running || !(enteringCode || phase === "confirm")) return;
-        helper.write(JSON.stringify({ answer: value }) + "\n");
+        if (!ownsPair || !(enteringCode || phase === "confirm")) return;
+        BluetoothPairSession.send({ answer: value });
         code.text = "";
         phase = "pairing";
         note = "Waiting for the device…";
         requestSearchFocus();
     }
 
-    function receive(line: string): void {
-        const event = JSON.parse(line);
-        if (!["confirm", "pin", "passkey", "display", "success", "error"].includes(event.kind)) return;
+    function receive(kind: string, text: string): void {
+        if (!["confirm", "pin", "passkey", "display", "success", "error"].includes(kind)) return;
         code.text = "";
-        note = event.text;
-        phase = event.kind;
+        note = text;
+        phase = kind;
         if (enteringCode) {
             code.forceActiveFocus();
             editorOpened(code);
@@ -79,7 +78,7 @@ Column {
     Component.onCompleted: scan()
     Component.onDestruction: {
         stopScan();
-        if (helper.running) helper.write('{"cancel":true}\n');
+        if (ownsPair) BluetoothPairSession.send({ cancel: true });
     }
 
     Timer {
@@ -92,11 +91,12 @@ Column {
         }
     }
 
-    Process {
-        id: helper
-        stdinEnabled: true
-        stdout: SplitParser { onRead: line => root.receive(line) }
-        onExited: {
+    Connections {
+        target: BluetoothPairSession
+        enabled: root.ownsPair
+        function onMessage(kind: string, text: string): void { root.receive(kind, text); }
+        function onStopped(): void {
+            root.ownsPair = false;
             if (root.phase === "success" || root.phase === "error") return;
             root.phase = "error";
             root.note = "Pairing stopped. Put the device in pairing mode and try again.";
@@ -143,6 +143,7 @@ Column {
             required property var modelData
             width: root.width
             icon: "󰂰"
+            enabled: !BluetoothPairSession.running
             label: modelData?.name || modelData?.address || ""
             detail: modelData?.address ?? ""
             onClicked: root.pair(modelData)

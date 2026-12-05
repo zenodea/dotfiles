@@ -35,6 +35,11 @@ ShellRoot {
         repeat: true
         onTriggered: {
             const page = body.item;
+            if (root.stage === 6 && !page) {
+                console.log("PASS: inline Bluetooth discovery, confirmation, passkey and result");
+                Qt.quit();
+                return;
+            }
             if (!page) return;
             if (root.stage === 0) {
                 if (page.phase !== "scanning" || !adapter.discovering || page.nearby.length !== 1) throw new Error("Expected scanning and one unpaired device");
@@ -67,8 +72,10 @@ ShellRoot {
             } else if (root.stage === 4) {
                 page.stopScan();
                 if (!adapter.discovering) throw new Error("Page stopped another client's discovery");
-                console.log("PASS: inline Bluetooth discovery, confirmation, passkey and result");
-                Qt.quit();
+                page.pair(root.target);
+            } else if (root.stage === 5) {
+                if (page.phase !== "confirm") return;
+                body.active = false; // dismiss a live prompt without answering it
             }
             root.stage++;
         }
