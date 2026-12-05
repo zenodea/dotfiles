@@ -15,28 +15,32 @@ Item {
     property string query: ""
 
     // The navigation scope holds only the page ID. Look up the latest sample, not the opening row.
-    readonly property var entry: SystemProvider.entries.find(e => e.opens.id === root.page)
+    property var entry: SystemProvider.entries.find(e => e.opens.id === root.page)
     readonly property string needle: query.trim().toLowerCase()
     readonly property var rows: (entry?.readings ?? []).filter(r => !needle || `${r.label} ${r.value}`.toLowerCase().includes(needle))
-    // The profile buttons lead the same navigation order as the readings below them.
+    // The profile strip is one visual row, regardless of how many buttons it has.
     readonly property var profiles: rows.filter(r => r.action === "profile")
-    property int cursor: 0
+    readonly property int extraColumns: Math.max(0, profiles.length - 1)
+    readonly property int rowCount: rows.length - extraColumns
+    property int row: 0
+    property int column: 0
+    readonly property int cursor: row === 0 && profiles.length ? Math.min(column, extraColumns) : row + extraColumns
     readonly property var selected: rows[cursor]
     readonly property string hint: {
         if (!rows.length) return "Type to filter readings";
-        if (selected?.action === "profile") return "←→ / Ctrl+H/L  Profile  ·  ↑↓ Select  ·  Enter to set profile  ·  Type to filter";
+        if (selected?.action === "profile") return "←→ / Ctrl+H/L  Profile  ·  ↑↓ / Ctrl+J/K  Row  ·  Enter to set profile";
         return `↑↓ Select  ·  Enter ${selected?.action === "refresh" ? "to refresh" : "to copy"}  ·  Type to filter`;
     }
 
     function step(by: int): void {
-        if (rows.length)
-            cursor = Math.max(0, Math.min(rows.length - 1, cursor + by));
+        if (rowCount)
+            row = Math.max(0, Math.min(rowCount - 1, row + by));
     }
 
     function horizontal(by: int): bool {
         if (selected?.action !== "profile")
             return false;
-        cursor = Math.max(0, Math.min(profiles.length - 1, cursor + by));
+        column = Math.max(0, Math.min(profiles.length - 1, cursor + by));
         return true;
     }
 
@@ -55,7 +59,8 @@ Item {
     }
 
     function resetPosition(): void {
-        cursor = 0;
+        row = 0;
+        column = 0;
         list.positionViewAtBeginning();
     }
 
@@ -65,7 +70,7 @@ Item {
         resetPosition();
     }
     onQueryChanged: resetPosition()
-    onRowsChanged: if (cursor >= rows.length) cursor = Math.max(0, rows.length - 1)
+    onRowCountChanged: if (row >= rowCount) row = Math.max(0, rowCount - 1)
     clip: true
 
     Item {
@@ -135,7 +140,8 @@ Item {
         profiles: root.profiles
         cursor: root.cursor
         onPicked: index => {
-            root.cursor = index;
+            root.row = 0;
+            root.column = index;
             root.accept();
         }
     }
@@ -203,7 +209,7 @@ Item {
 
             TapHandler {
                 onTapped: {
-                    root.cursor = reading.rowIndex;
+                    root.row = reading.rowIndex - root.extraColumns;
                     root.accept();
                 }
             }

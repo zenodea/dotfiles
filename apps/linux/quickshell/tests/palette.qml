@@ -211,7 +211,20 @@ ShellRoot {
                     const before = PowerProfiles.profile;
                     const firstMode = view.pageItem.selected.profile;
                     keys.keyClick(Qt.Key_L, Qt.ControlModifier, 0);
-                    check(view.pageItem.selected.profile !== firstMode, "Ctrl+L moves focus along the profile selector");
+                    const chosen = view.pageItem.selected.profile;
+                    check(chosen !== firstMode, "Ctrl+L moves focus along the profile selector");
+                    keys.keyClick(Qt.Key_K, Qt.ControlModifier, 0);
+                    keys.keyClick(Qt.Key_J, Qt.ControlModifier, 0);
+                    check(view.pageItem.selected.profile === chosen, "vertical movement stays put on a profile-only page");
+                    // Supply two battery readings even on the private bus with no UPower device.
+                    view.pageItem.entry = {readings: [...view.pageItem.profiles, {label: "Draw", value: "2 W"}, {label: "Health", value: "99%"}]};
+                    keys.keyClick(Qt.Key_J, Qt.ControlModifier, 0);
+                    check(view.pageItem.selected.label === "Draw", "Ctrl+J skips the remaining profiles and enters the readings");
+                    keys.keyClick(Qt.Key_Down, Qt.NoModifier, 0);
+                    check(view.pageItem.selected.label === "Health", "Down moves to the next reading");
+                    keys.keyClick(Qt.Key_Up, Qt.NoModifier, 0);
+                    keys.keyClick(Qt.Key_K, Qt.ControlModifier, 0);
+                    check(view.pageItem.selected.profile === chosen, "Ctrl+K returns to the same column of the profile strip");
                     keys.keyClick(Qt.Key_Left, Qt.NoModifier, 0);
                     check(view.pageItem.selected.profile === firstMode && before === PowerProfiles.profile, "Left returns focus without applying a profile");
                 }
