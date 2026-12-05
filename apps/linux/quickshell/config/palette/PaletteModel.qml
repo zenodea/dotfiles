@@ -16,7 +16,10 @@ Scope {
 
     readonly property int limit: scope ? 200 : 50
     readonly property var providers: [CalcProvider, AppProvider, WindowProvider, CommandProvider, ControlProvider, MediaProvider, SystemProvider, ScriptProvider, ThemeProvider, FontProvider, WallpaperProvider, SessionProvider, ClipboardProvider, FileProvider, RunProvider, SymbolProvider, WebProvider].filter(p => p.enabled !== false)
-    readonly property var searched: scope ? [scope] : providers.filter(p => !p.scoped)
+    readonly property string monitorPage: scope?.monitor ?? ""
+    readonly property var gridProvider: scope?.pageCommand && !scope.monitor ? scope : null
+    readonly property bool gridPage: gridProvider !== null
+    readonly property var searched: scope?.pageCommand ? [] : scope ? [scope] : providers.filter(p => !p.scoped && !p.pageCommand)
     readonly property var prefixes: providers.filter(p => p.prefix).map(p => ({
                 key: p.prefix,
                 label: p.label
@@ -26,14 +29,15 @@ Scope {
         const found = [].concat(...searched.filter(p => !p.live).map(p => p.results("").filter(i => i.kind !== "blank").map(i => entry(p, i))));
         if (scope)
             return found;
-        return found.concat(providers.filter(p => p.scoped).map(p => ({
+        return found.concat(providers.filter(p => p.scoped || p.pageCommand).map(p => ({
                     provider: p,
                     opens: p,
-                    key: `scope:${p.id}`,
-                    title: p.label,
+                    // Keep pins and usage from the old appearance commands.
+                    key: p.pageCommand ? `commands:Browse ${p.id}` : `scope:${p.id}`,
+                    title: p.pageCommand ?? p.label,
                     sub: p.hint ?? "",
-                    tag: p.prefix ? `Type ${p.prefix}` : "Command",
-                    words: "",
+                    tag: p.pageCommand ? "Page ›" : p.prefix ? `Type ${p.prefix}` : "Command",
+                    words: p.label,
                     mark: "",
                     indent: 0,
                     meter: -1,
@@ -51,6 +55,9 @@ Scope {
     readonly property var trailing: [].concat(...searched.filter(p => p.live && p.last).map(p => p.answers.map(i => entry(p, i))))
 
     readonly property var results: {
+        // Use the grid launcher's own filter and ordering (including font row spacers).
+        if (gridProvider)
+            return gridProvider.results(query).map(i => entry(gridProvider, i));
         const q = query.trim();
         const now = Date.now();
         const scored = [];
@@ -65,6 +72,8 @@ Scope {
                     continue;
                 const byWords = !worded ? 30 : found.words.split(" ").includes(q.toLowerCase()) ? 120 : 90;
                 score = Math.max(title ? title.score : 0, byWords) + (found.provider.weight ?? 0);
+                if (found.opens?.pageCommand && [found.opens.label.toLowerCase(), found.title.toLowerCase()].includes(q.toLowerCase()))
+                    score = Infinity;
                 positions = title ? title.positions : [];
             }
             const pinned = !q && !scope ? pins.indexOf(found.key) : -1;
@@ -113,10 +122,11 @@ Scope {
         return {
             provider,
             item,
+            opens: item.opens,
             key: `${provider.id}:${item.name}`,
             title: item.title ?? item.label ?? item.name,
             sub: item.sub ?? "",
-            tag: item.tag ?? provider.tag,
+            tag: item.opens ? "Page ›" : item.tag ?? provider.tag,
             words: item.keywords ?? "",
             mark: item.mark ?? "",
             indent: 0,
@@ -168,7 +178,7 @@ Scope {
             else
                 found.push(toggle);
         }
-        if (!provider.fleeting && !entry.indent)
+        if (!provider.fleeting && !provider.pageCommand && !entry.indent)
             found.push(pinAction(entry));
         return found;
     }
@@ -193,7 +203,7 @@ Scope {
     }
 
     function run(entry: var, action: var): void {
-        if (!action.unlogged && !entry.indent && (entry.opens || !entry.provider.fleeting)) {
+        if (!action.unlogged && !entry.indent && (entry.opens || (!entry.provider.fleeting && !entry.provider.pageCommand))) {
             const used = usage[entry.key]?.n ?? 0;
             usage = Object.assign({}, usage, {
                 [entry.key]: {

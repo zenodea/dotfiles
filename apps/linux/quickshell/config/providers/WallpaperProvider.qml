@@ -7,6 +7,8 @@ import qs.services
 Singleton {
     readonly property string id: "wallpapers"
     readonly property string label: "Wallpapers"
+    readonly property string pageCommand: "Wallpaper"
+    readonly property string hint: "Browse wallpapers"
     readonly property string tag: "Wallpaper"
     readonly property string verb: "Apply"
     readonly property int weight: -50

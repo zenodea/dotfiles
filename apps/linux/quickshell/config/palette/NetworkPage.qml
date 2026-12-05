@@ -9,7 +9,7 @@ Item {
     id: root
 
     property string query: ""
-    readonly property string hint: "Type to filter interfaces or processes  ·  ↑↓ Browse"
+    readonly property string hint: "Type to filter interfaces or TCP processes  ·  ↑↓ or Ctrl J/K to scroll"
     readonly property var rows: {
         const net = Monitor.net;
         const out = [];

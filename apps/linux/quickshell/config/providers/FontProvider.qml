@@ -7,6 +7,8 @@ import qs.services
 Singleton {
     readonly property string id: "fonts"
     readonly property string label: "Fonts"
+    readonly property string pageCommand: "Font"
+    readonly property string hint: "Browse mono and text fonts"
     readonly property string tag: "Font"
     readonly property string verb: "Apply"
     readonly property int weight: -10

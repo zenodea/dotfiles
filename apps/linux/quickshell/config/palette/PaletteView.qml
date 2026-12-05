@@ -1,6 +1,8 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import qs.launcher
+import qs.services
 import qs.style
 import qs.widgets
 import "fuzzy.js" as Fuzzy
@@ -38,7 +40,12 @@ Rectangle {
         })
 
     readonly property var results: model.results
-    readonly property var current: results[list.currentIndex] ?? null
+    readonly property var resultView: model.gridPage ? grid : list
+    readonly property alias monitorApp: monitor.item
+    readonly property var current: {
+        const entry = results[resultView.currentIndex];
+        return entry?.item?.kind === "blank" ? null : entry ?? null;
+    }
     readonly property var actions: current ? model.actions(current) : []
     readonly property var runner: model.scope?.showing ? model.scope : null
     property bool acting: false
@@ -49,13 +56,28 @@ Rectangle {
     function reset(): void {
         acting = false;
         input.text = "";
-        list.currentIndex = results.length ? 0 : -1;
-        list.positionViewAtBeginning();
+        selectFirst();
+    }
+
+    function selectFirst(): void {
+        resultView.currentIndex = results.findIndex(e => e.item?.kind !== "blank");
+        resultView.positionViewAtBeginning();
     }
 
     function step(by: int): void {
         if (runner) {
             pane.scroll(by * rowHeight);
+            return;
+        }
+        if (monitorApp) {
+            monitorApp.step(by);
+            return;
+        }
+        if (model.gridPage && !acting) {
+            if (Math.abs(by) === 1)
+                grid.step(by > 0 ? "down" : "up");
+            else
+                grid.page(Math.sign(by));
             return;
         }
         const view = acting ? menu : list;
@@ -74,7 +96,7 @@ Rectangle {
     }
 
     function sync(): void {
-        const wanted = results.length;
+        const wanted = model.gridPage ? 0 : results.length;
         if (slots.count > wanted)
             slots.remove(wanted, slots.count - wanted);
         while (slots.count < wanted)
@@ -101,6 +123,8 @@ Rectangle {
 
         function onScopeChanged(): void {
             root.reset();
+            if (root.model.gridPage)
+                grid.selectCurrent();
         }
     }
 
@@ -177,7 +201,7 @@ Rectangle {
                     id: chipLabel
 
                     anchors.centerIn: parent
-                    text: root.model.scope?.label ?? ""
+                    text: root.model.scope?.pageCommand ?? root.model.scope?.label ?? ""
                     color: Theme.fgBright
                 }
             }
@@ -206,8 +230,7 @@ Rectangle {
                         root.runner.dismiss();
                     root.acting = false;
                     root.model.query = text;
-                    list.currentIndex = root.results.length ? 0 : -1;
-                    list.positionViewAtBeginning();
+                    root.selectFirst();
                 }
 
                 Keys.onEscapePressed: {
@@ -232,6 +255,18 @@ Rectangle {
                         root.model.scope = null;
                         event.accepted = true;
                         return;
+                    }
+                    if (!root.acting && (root.model.gridPage || root.monitorApp?.processes)) {
+                        const left = (event.modifiers === Qt.NoModifier && event.key === Qt.Key_Left) || (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_H);
+                        const right = (event.modifiers === Qt.NoModifier && event.key === Qt.Key_Right) || (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_L);
+                        if (left || right) {
+                            if (root.monitorApp)
+                                root.monitorApp.horizontal(left ? -1 : 1);
+                            else
+                                grid.step(left ? "left" : "right");
+                            event.accepted = true;
+                            return;
+                        }
                     }
                     if (!(event.modifiers & Qt.ControlModifier))
                         return;
@@ -263,7 +298,7 @@ Rectangle {
 
                 x: parent.width - width - root.pad
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Esc"
+                text: root.model.scope?.pageCommand ? "Esc  Back" : "Esc"
             }
         }
 
@@ -280,10 +315,86 @@ Rectangle {
             Label {
                 x: root.pad
                 y: 10
-                text: root.runner ? "OUTPUT" : root.results.length === 0 ? (root.model.scope?.live && input.text.trim().length < 2 ? "START TYPING" : "NO RESULTS") : input.text.trim() === "" ? (root.model.scope ? "RECENT" : "SUGGESTED") : "RESULTS"
+                text: {
+                    if (root.model.monitorPage) return "LIVE MONITOR";
+                    if (root.runner) return "OUTPUT";
+                    if (!root.results.length) return root.model.scope?.live && input.text.trim().length < 2 ? "START TYPING" : "NO RESULTS";
+                    if (input.text.trim()) return "RESULTS";
+                    if (root.model.scope?.pageCommand) return `ALL ${root.model.scope.label.toUpperCase()}`;
+                    return root.model.scope ? "RECENT" : "SUGGESTED";
+                }
                 color: Theme.muted
                 font.letterSpacing: 1
             }
+        }
+
+        Item {
+            width: parent.width
+            height: root.rows * root.rowHeight
+            visible: root.model.gridPage
+
+            Row {
+                id: fontHead
+                visible: grid.mode === "fonts"
+                width: parent.width
+                height: visible ? 20 : 0
+                Repeater {
+                    model: ["MONO", "TEXT"]
+                    Label {
+                        required property string modelData
+                        width: fontHead.width / 2
+                        leftPadding: 10
+                        text: modelData
+                        color: Theme.muted
+                        font.letterSpacing: 1
+                    }
+                }
+            }
+
+            ResultGrid {
+                id: grid
+
+                y: fontHead.height
+                width: parent.width
+                height: parent.height - y
+                mode: root.model.gridProvider?.id ?? ""
+                flow: GridView.FlowLeftToRight
+                cellWidth: Math.floor(width / (mode === "fonts" ? 2 : 3))
+                results: root.model.gridPage ? root.results.map(r => r.item) : []
+                interactive: !root.acting
+                onActivated: {
+                    root.acting = false;
+                    root.accept();
+                }
+            }
+        }
+
+        Loader {
+            id: monitor
+
+            width: parent.width
+            height: root.rows * root.rowHeight
+            active: root.visible && root.model.monitorPage !== ""
+            visible: active
+            sourceComponent: root.model.monitorPage === "network" ? networkApp : computeApp
+
+            Component {
+                id: networkApp
+                NetworkPage { query: root.model.query }
+            }
+            Component {
+                id: computeApp
+                ComputePage {
+                    page: root.model.monitorPage
+                    query: root.model.query
+                }
+            }
+        }
+
+        Binding {
+            target: Monitor
+            property: "palettePage"
+            value: monitor.active ? root.model.monitorPage : ""
         }
 
         ListView {
@@ -291,7 +402,7 @@ Rectangle {
 
             width: parent.width
             height: root.rows * root.rowHeight
-            visible: !root.runner
+            visible: !root.runner && !root.model.gridPage && !root.model.monitorPage
             model: slots
             clip: true
             currentIndex: -1
@@ -536,7 +647,14 @@ Rectangle {
                 x: root.pad
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !root.runner && (root.model.scope !== null || input.text !== "")
-                text: root.results.length === 1 ? "1 result" : `${root.results.length}${root.results.length >= root.model.limit ? "+" : ""} results`
+                text: {
+                    if (root.model.monitorPage) return root.monitorApp?.hint ?? "";
+                    if (root.model.gridPage) {
+                        const count = root.results.filter(e => e.item.kind !== "blank").length;
+                        return `${count} ${count === 1 ? "result" : "results"}   ·   Ctrl H/J/K/L to move`;
+                    }
+                    return root.results.length === 1 ? "1 result" : `${root.results.length}${root.results.length >= root.model.limit ? "+" : ""} results`;
+                }
                 color: Theme.muted
             }
 

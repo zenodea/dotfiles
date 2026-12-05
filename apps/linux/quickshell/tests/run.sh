@@ -30,5 +30,10 @@ TEST_ZEN_RESTORE=1 run_test 'PASS: Zen mode persists across shell restarts'
 
 # The palette test reads the real audio server but writes its state under the fixture.
 cp -- "$here/palette.qml" "$fixture/shell.qml"
-mkdir -p "$fixture/state/dotfiles"
+# Record theme selections instead of changing the desktop.
+mkdir -p "$fixture/state/dotfiles" "$fixture/bin"
+printf 'kanagawa-light\n' >"$fixture/.current-theme"
+printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$@" >> "$XDG_STATE_HOME/theme-calls"' >"$fixture/bin/dotfiles"
+chmod +x "$fixture/bin/dotfiles"
 XDG_STATE_HOME="$fixture/state" PIPEWIRE_RUNTIME_DIR="/run/user/$(id -u)" run_test 'PASS: palette search, scopes, toggles, pins, and command output'
+diff -u <(printf '%s\n' --theme ayu) "$fixture/state/theme-calls"

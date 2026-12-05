@@ -95,6 +95,12 @@ installed and themed, and the `rofi-dotfiles` and `rofi-power` scripts in
 - **Frame**: bar along the top with workspaces, clock, volume, brightness,
   power profile, VPN, Wi-Fi, Bluetooth, media and battery. It hides for
   fullscreen windows.
+- **Command palette** (`Super Space`): works in Zen mode. `Theme`, `Wallpaper`
+  and `Font` open vertically scrolling preview grids in the original catalog
+  order. `Processes`, `CPU` and `Network` open live monitors in the same window.
+  Home shows the commands, not their contents. Inside a page, type to filter,
+  move with arrows or `Ctrl H/J/K/L`, and press Esc for a clean Home search.
+  In a preview grid, Enter applies the selection and closes the palette.
 - **Launcher** (bottom): apps, themes, fonts, wallpapers and a session page.
 - **Drawer** (left): dashboard (clock, weather, notifications, system stats,
   top processes, per-process network traffic) and an in-depth page (every
@@ -114,7 +120,8 @@ installed and themed, and the `rofi-dotfiles` and `rofi-power` scripts in
 
 | Key | |
 |---|---|
-| `Super Space` / `Super Q` | launcher |
+| `Super Space` | command palette |
+| `Super Q` / `Super R` | grid launcher |
 | `Super T` / `Super F` / `Super W` | themes / fonts / wallpapers |
 | `Super Shift P` | session |
 | `Super D` | dashboard |

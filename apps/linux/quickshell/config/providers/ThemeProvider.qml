@@ -7,6 +7,8 @@ import qs.services
 Singleton {
     readonly property string id: "themes"
     readonly property string label: "Themes"
+    readonly property string pageCommand: "Theme"
+    readonly property string hint: "Browse themes"
     readonly property string tag: "Theme"
     readonly property string verb: "Apply"
     readonly property int weight: -10

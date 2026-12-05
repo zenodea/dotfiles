@@ -1,0 +1,39 @@
+# Super+Space: what the picker reaches
+
+Source audit at `48e3ef9`, including local AirPods work noted below. **Extend the command palette, not the grid launcher.** [Hyprland](../hypr/templates/hyprland.lua) binds Super+Space to `quickshell:palette`; [Palette.qml](config/palette/Palette.qml) opens it on the focused screen via [Panels](config/services/Panels.qml). Super+Q and Super+R instead open the [grid launcher](config/launcher/LauncherModel.qml): apps, themes, fonts, wallpapers and session actions.
+
+## What already works
+
+| Reach from Super+Space | Examples and source |
+| --- | --- |
+| Search directly | Launch [apps and desktop actions](config/providers/AppProvider.qml); focus or close [windows](config/providers/WindowProvider.qml); apply themes, fonts and wallpapers; lock, suspend or end the [session](config/providers/SessionProvider.qml). Both pickers share those appearance and session providers. |
+| Run a shell action | The [commands](config/providers/CommandProvider.qml) include keep-awake, DND, night light, Zen, appearance changes, screenshots and recording. [Custom executables](config/providers/ScriptProvider.qml) come from the shell config’s `commands/` directory when present. |
+| Inspect or change live state | [Controls](config/providers/ControlProvider.qml) offer Wi-Fi/Bluetooth/VPN toggles, paired-device connections, recent VPN locations, output selection and speaker/mic mute. [Media](config/providers/MediaProvider.qml) has transport controls. [System](config/providers/SystemProvider.qml) has battery, CPU/GPU, memory, disk, network and more, including detail rows and a handoff to the system monitor. |
+| Ask or enter a scope | [Calculator](config/providers/CalcProvider.qml) answers arithmetic/conversions inline (`=` forces an expression); [web](config/providers/WebProvider.qml) offers a URL/search fallback. Prefixes select [files `/`](config/providers/FileProvider.qml), [clipboard `;`](config/providers/ClipboardProvider.qml), [symbols `:`](config/providers/SymbolProvider.qml) or [shell commands `!`](config/providers/RunProvider.qml). Availability depends on the backing tools. |
+
+[PaletteModel](config/palette/PaletteModel.qml) searches titles, keywords and subtitles, ranks by match and usage, and supports pins. [PaletteView](config/palette/PaletteView.qml) uses Enter for the default action and Tab for alternatives. **Details are not an index:** children are inserted only after expanding a ranked parent, up to five. Searching a Bluetooth device or output by name is not equivalent to searching a top-level entry.
+
+## Gaps worth closing
+
+| In the shell, but missing or partial in the baseline palette | Where it already works |
+| --- | --- |
+| Adjust speaker volume or brightness; select mic input; adjust/mute individual app streams | [Levels](config/controls/Levels.qml), [Audio picker](config/controls/AudioPicker.qml). Selecting a sound output and muting the default mic already work in the palette. |
+| Choose a power profile or charge ceiling; copy a full-screen screenshot | [Profiles](config/controls/Profiles.qml), [charge presets](config/controls/ChargeLimit.qml), [Capture](config/controls/Capture.qml). Reading the charge limit or copying a *region* is not the same action. |
+| Join a Wi-Fi network (including passwords/retries), pair a new Bluetooth device, or use a tray item's nested menu | [Wi-Fi picker](config/controls/WifiPicker.qml), [Bluetooth picker](config/controls/BluetoothPicker.qml), [tray menu](config/controls/TrayMenu.qml). These workflows need more than an on/off switch. |
+| Reach dashboard notifications/weather, the agent conversation, or numbered workspaces by name | [Dashboard](config/drawer/Dashboard.qml), [Agent tab](config/agent/AgentPage.qml), [workspace strip](config/bar/Workspaces.qml). DND, system stats and window focus are already searchable; they don't open those other destinations. |
+
+**Local-only at audit time:** the edited [volume button](config/bar/Volume.qml) shows an AirPods popout for a recognized default Bluetooth output. `config/bar/AirPodsPopout.qml` displays component batteries and supported noise modes; `config/services/AirPods.qml` talks to `config/scripts/airpods.py`. Those three files were untracked. Don't make the committed palette depend on them until the companion files ship together.
+
+## Implemented in the Zen palette
+
+- Home shows `Theme`, `Wallpaper` and `Font`, never individual catalog entries. Each page scrolls vertically in the original provider order, including mono/text font pairs. Filtering preserves that order; usage and pins do not reorder the grids. The check is the current choice; the border is the selection. Enter applies; Esc returns to Home with empty input. Random theme/wallpaper commands have been removed from the palette.
+- `Processes` lists process groups by CPU or RAM. `CPU` shows model, load and logical-core meters. `Network` shows default-route history and per-interface and attributable process traffic. All are read-only, filterable pages. Detail sampling speeds up while they are visible; the full process list is only requested on `Processes`.
+- Use arrows or `Ctrl H/J/K/L`. On Processes, left/right switches the sort. On a long table, up/down scrolls through the rows.
+
+## Design direction: use the palette as the shell in Zen mode
+
+1. Keep category pages and direct actions in the same window. Esc goes back; Esc at the top dismisses. The [theme provider](config/providers/ThemeProvider.qml) is shared with the original grid launcher.
+2. One possible next page is **Audio** (outputs, inputs, and levels). Keep one-step verbs like `Mute microphone` and `Copy screen` available directly. For a richer interaction such as joining Wi-Fi, reuse the [Wi-Fi picker](config/controls/WifiPicker.qml) behavior inside a palette page, not a link to Controls. Keep passwords out of command input/history.
+3. Test the defining flow with Zen on: `theme` → Theme → filter → apply, plus cancellation/back and keeping catalog entries off Home. Verify that navigation never shows the frame, drawer, or grid and never toggles Zen. Reuse the [offscreen tests](tests/palette.qml); verify focus return on a live session.
+
+Baseline check from the repo root: `dbus-run-session -- bash apps/linux/quickshell/tests/run.sh` passed all three [fixture checks](tests/run.sh) (Wi-Fi/Zen, Zen restart, and palette behavior). This was not a live keyboard or hardware test.

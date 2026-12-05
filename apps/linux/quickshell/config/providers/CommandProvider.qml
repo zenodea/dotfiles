@@ -84,34 +84,6 @@ Singleton {
             run: () => Recorder.toggle(true)
         },
         {
-            name: "Browse themes",
-            icon: "\u{f03d8}",
-            hidden: Panels.hidden,
-            run: () => Panels.openLauncher("themes")
-        },
-        {
-            name: "Browse fonts",
-            icon: "\u{f06d6}",
-            hidden: Panels.hidden,
-            run: () => Panels.openLauncher("fonts")
-        },
-        {
-            name: "Browse wallpapers",
-            icon: "\u{f0e09}",
-            hidden: Panels.hidden,
-            run: () => Panels.openLauncher("wallpapers")
-        },
-        {
-            name: "Random theme",
-            icon: "\u{f049d}",
-            run: () => Dotfiles.randomTheme()
-        },
-        {
-            name: "Random wallpaper",
-            icon: "\u{f049d}",
-            run: () => Dotfiles.randomWallpaper()
-        },
-        {
             name: "Screenshot region",
             sub: "Save to Pictures",
             icon: "\u{f0e51}",

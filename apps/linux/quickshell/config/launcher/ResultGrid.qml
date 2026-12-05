@@ -30,8 +30,9 @@ GridView {
     }
 
     function page(direction: int): void {
-        const rows = single ? 1 : 2;
-        const cols = Math.max(1, Math.floor(Math.floor(width / cellWidth) / 2));
+        const vertical = flow === GridView.FlowLeftToRight;
+        const rows = vertical ? Math.max(1, Math.floor(height / cellHeight)) : single ? 1 : 2;
+        const cols = Math.max(1, Math.floor(width / cellWidth / (vertical ? 1 : 2)));
         let i = Math.max(0, Math.min(results.length - 1, currentIndex + direction * cols * rows));
         while (i !== currentIndex && results[i]?.kind === "blank")
             i -= direction;
@@ -43,7 +44,7 @@ GridView {
     function selectCurrent(): void {
         const top = results.findIndex(r => r.current && r.kind !== "text-font");
         const active = top >= 0 ? top : results.findIndex(r => r.current);
-        currentIndex = Math.max(0, active);
+        currentIndex = active >= 0 ? active : results.findIndex(r => r.kind !== "blank");
         if (active > 0)
             positionViewAtIndex(active, GridView.Center);
         else
@@ -61,7 +62,7 @@ GridView {
     boundsBehavior: Flickable.StopAtBounds
 
     Momentum {
-        orientation: Qt.Horizontal
+        orientation: root.flow === GridView.FlowLeftToRight ? Qt.Vertical : Qt.Horizontal
     }
 
     delegate: Item {
@@ -147,6 +148,7 @@ GridView {
 
             anchors.fill: parent
             hoverEnabled: true
+            enabled: cell.modelData.kind !== "blank"
             onClicked: {
                 root.currentIndex = cell.index;
                 root.activated(cell.modelData);

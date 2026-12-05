@@ -1,4 +1,5 @@
 import QtQuick
+import QtTest
 import Quickshell
 import qs.launcher
 import qs.palette
@@ -10,6 +11,9 @@ ShellRoot {
 
     property int at: -1
     property int failed: 0
+    property int waits: 0
+
+    TestEvent { id: keys }
 
     function check(value: bool, message: string): void {
         if (value)
@@ -36,8 +40,65 @@ ShellRoot {
             view.input.text = "kana";
         },
         () => {
-            check(first().title === "Kanagawa" && first().tag === "Theme", `fuzzy search finds the theme first, got ${first().title}`);
+            const catalogs = [ThemeProvider, FontProvider, WallpaperProvider];
+            check(!search.candidates.some(e => catalogs.includes(e.provider) && !e.opens), "Home never indexes individual appearance entries");
+            check(!search.results.some(e => e.provider === ThemeProvider), "a theme-name search cannot apply a theme from Home");
             check(search.results[search.results.length - 1].provider === WebProvider, "web search is the last result");
+            if (!Panels.hidden) Panels.toggleZen();
+            Panels.togglePalette();
+            view.input.forceActiveFocus();
+            search.usage = { "themes:nord": { n: 50, t: Date.now() } };
+            check(!search.candidates.some(e => ["Random theme", "Random wallpaper", "Browse fonts", "Browse wallpapers"].includes(e.title)), "obsolete actions are gone");
+            view.input.text = "theme";
+            check(first().title === "Theme" && first().opens === ThemeProvider && first().key === "commands:Browse themes", "theme finds the page first and keeps the old pin key");
+            if (first().opens === ThemeProvider) keys.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
+        },
+        () => {
+            check(search.gridPage && search.scope === ThemeProvider && view.input.text === "", "Enter opens a clean Themes page");
+            check(Panels.hidden && Panels.palette && !Panels.anyOpen, "browsing stays in the palette in Zen");
+            check(view.resultView.count === 5 && view.resultView.flow === GridView.FlowLeftToRight, "theme grid scrolls vertically");
+            check(!view.actions.some(a => a.label.includes("Pin")), "private catalog items cannot be pinned to Home");
+            check(search.results.map(e => e.item.name).join() === ThemeProvider.results("").map(i => i.name).join(), "usage does not reorder the theme page");
+            check(view.current?.item.current && view.current?.title === "Kanagawa Light", "grid selects and marks the current theme");
+            keys.keyClick(Qt.Key_Right, Qt.NoModifier, 0);
+            check(view.current?.title === "Ayu", "Right moves one tile");
+            keys.keyClick(Qt.Key_H, Qt.ControlModifier, 0);
+            check(view.current?.title === "Kanagawa Light", "Ctrl+H moves left");
+            keys.keyClick(Qt.Key_J, Qt.ControlModifier, 0);
+            check(view.current?.title === "Nord", "Ctrl+J moves down");
+            keys.keyClick(Qt.Key_K, Qt.ControlModifier, 0);
+            check(view.current?.title === "Kanagawa Light", "Ctrl+K moves up");
+            keys.keyClick(Qt.Key_L, Qt.ControlModifier, 0);
+            check(view.current?.title === "Ayu" && !view.input.text, "Ctrl+L moves right without typing");
+            view.input.text = "light";
+            check(view.resultView.count === 1 && view.current?.title === "Kanagawa Light", "typing filters the grid");
+            keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+            check(!search.scope && view.input.text === "" && !search.query && Panels.palette, "Escape returns from a filtered grid to empty Home");
+            keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+            check(Panels.hidden && !Panels.palette, "Escape from home dismisses without leaving Zen");
+            Panels.togglePalette();
+            view.input.text = "themes";
+            if (first().opens === ThemeProvider) keys.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
+            view.input.text = "ayu";
+            if (search.gridPage && view.current?.title === "Ayu" && Dotfiles.repo === Quickshell.shellDir)
+                keys.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
+            check(Panels.hidden && !Panels.palette && !Panels.anyOpen, "applying the selected tile dismisses only the palette");
+            search.scope = null;
+            Panels.togglePalette();
+            for (const [command, provider] of [["Wallpaper", WallpaperProvider], ["Font", FontProvider]]) {
+                view.input.text = command.toLowerCase();
+                check(first().opens === provider && first().title === command, `${command} is a singular page command`);
+                if (first().opens !== provider) continue;
+                view.accept();
+                launcher.mode = provider.id;
+                launcher.query = "";
+                check(search.results.map(e => e.item.name).join() === launcher.results.map(i => i.name).join(), `${command} keeps all original entries, order and spacers`);
+                if (provider === FontProvider) {
+                    view.input.text = "book";
+                    check(view.current?.item.kind === "text-font", "a text-only font match skips the mono spacer");
+                }
+                keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+            }
             view.input.text = "do not";
         },
         () => {
@@ -91,16 +152,42 @@ ShellRoot {
         },
         () => {
             check(!CalcProvider.enabled || (first().card && first().title === "42"), `calculator answers inline, got ${first().title}`);
-            view.input.text = "cpu";
+            view.input.text = "memory";
         },
         () => {
-            if (Monitor.ready) {
-                check(first().title === "CPU" && view.actions[0].label === "Show details", "a system row offers its details");
+            for (const command of ["CPU", "Processes", "Network"]) {
+                view.input.text = command;
+                check(first().title === command && first().opens?.monitor, `${command} is an inline app`);
+                if (!first().opens?.monitor) continue;
+                view.accept();
+                check(view.monitorApp !== null && Monitor.palettePage === command.toLowerCase() && Panels.hidden && !Panels.anyOpen, `${command} loads without opening shell panels`);
+                view.input.text = "no-matching-entry";
+                keys.keyClick(Qt.Key_J, Qt.ControlModifier, 0);
+                keys.keyClick(Qt.Key_H, Qt.ControlModifier, 0);
+                keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                check(!view.monitorApp && !view.input.text && !search.query && !Monitor.palettePage, `${command} releases detail sampling and clears search`);
+            }
+            view.input.text = "memory";
+            if (Monitor.ready && first().item?.children?.length) {
+                check(first().title === "Memory" && view.actions[0].label === "Show details", "a system row offers its details");
                 view.accept();
                 check(search.results[1].indent > 0 && search.results.filter(r => r.indent > 0).length <= 5, "Enter opens a sub-list of at most five");
                 view.accept();
                 check(search.results.every(r => !r.indent), "Enter again closes it");
             }
+            view.input.text = "Processes";
+            if (first().opens?.monitor === "processes") view.accept();
+        },
+        () => {
+            if (!Monitor.processes.length && root.waits++ < 5) {
+                root.at--;
+                return;
+            }
+            check(Monitor.processes.length > 0 && Monitor.processes.reduce((sum, p) => sum + p.count, 0) === Monitor.count, "Processes requests all name groups from the live sampler");
+            keys.keyClick(Qt.Key_L, Qt.ControlModifier, 0);
+            check(view.monitorApp?.sortByRam === true, "Ctrl+L switches the process ranking");
+            view.visible = false;
+            check(!view.monitorApp && Monitor.sampling === "closed" && !Monitor.processes.length, "hiding the palette unloads the app and releases full process data");
             console.log(root.failed ? `FAIL: ${root.failed} palette checks failed` : "PASS: palette search, scopes, toggles, pins, and command output");
             Qt.quit();
         }
@@ -123,7 +210,11 @@ ShellRoot {
             id: view
 
             model: search
-            onActivated: (entry, action) => search.run(entry, action)
+            onDismissed: Panels.palette = false
+            onActivated: (entry, action) => {
+                if (!action.stay) Panels.palette = false;
+                search.run(entry, action);
+            }
         }
     }
 
@@ -143,17 +234,11 @@ ShellRoot {
         interval: 2600
         running: true
         onTriggered: {
-            Dotfiles.themes = [
-                {
-                    name: "kanagawa"
-                },
-                {
-                    name: "kanagawa-light"
-                },
-                {
-                    name: "ayu"
-                }
-            ];
+            Dotfiles.repo = Quickshell.shellDir;
+            Dotfiles.themes = ["kanagawa", "kanagawa-light", "ayu", "gruvbox", "nord"].map(name => ({ name }));
+            Dotfiles.wallpapers = Array.from({length: 205}, (_, i) => ({name: `${205-i}.png`, label: `Picture ${205-i}`, thumb: ""}));
+            Dotfiles.fonts = [{name: "Mono A"}, {name: "Mono B"}];
+            Dotfiles.textFonts = [{name: "Book", family: "Book"}];
             tick.start();
         }
     }

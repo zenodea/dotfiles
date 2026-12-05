@@ -53,6 +53,14 @@ Singleton {
                     }));
         };
 
+        const page = (name, icon, sub, keywords, hint) => found.push({
+            name, icon, sub, keywords,
+            opens: { monitor: name.toLowerCase(), label: name, pageCommand: name, hint }
+        });
+        page("Processes", "\u{f018d}", "Process activity by CPU or memory", "tasks apps processes cpu memory top", "Filter by process name…");
+        page("CPU", "\u{f0ee0}", "Core load, frequency and temperature", "processor load usage cores frequency system stats", "Filter cores…");
+        page("Network", "\u{f0928}", "Traffic history, interfaces and processes", "wifi ethernet internet speed traffic interfaces system stats", "Filter interfaces or processes…");
+
         if (battery?.isLaptopBattery) {
             const raw = battery.percentage ?? 0;
             const level = raw <= 1 ? raw : raw / 100;
@@ -84,12 +92,6 @@ Singleton {
         if (!Monitor.ready)
             return found;
 
-        const usage = Monitor.cpu.usage ?? 0;
-        add("CPU", "\u{f0ee0}", [share(usage), `${Monitor.temp}°C`, Monitor.cpu.model].filter(Boolean).join(" · "), "processor load usage processes top", {
-            meter: usage,
-            tint: load(usage),
-            children: processes(Monitor.byCpu, p => `${Math.round(p.cpu)}%`, p => p.cpu, p => Monitor.size(p.mem))
-        });
         add("Memory", "\u{f035b}", `${Monitor.size(Monitor.mem.used)} of ${Monitor.size(Monitor.mem.total)} · swap ${Monitor.size(Monitor.mem.swapUsed)}`, "ram swap", {
             meter: Monitor.memShare,
             tint: load(Monitor.memShare),
@@ -110,9 +112,6 @@ Singleton {
             meter: Monitor.disk,
             tint: load(Monitor.disk),
             children: Monitor.disks.map(d => detail(d.name, `read ${Monitor.rate(d.read ?? 0)} · write ${Monitor.rate(d.write ?? 0)}`))
-        });
-        add("Network", Monitor.online ? "\u{f0928}" : "\u{f0200}", Monitor.online ? `${Monitor.speed.iface} · down ${Monitor.speed.down || "0"} · up ${Monitor.speed.up || "0"}` : "Offline", "wifi ethernet internet speed", {
-            children: (Monitor.net.ifaces ?? []).map(i => detail(i.name, `down ${Monitor.rate(i.rx ?? 0)} · up ${Monitor.rate(i.tx ?? 0)}`))
         });
         add("Temperatures", "\u{f050f}", Monitor.temps.map(t => `${t.name} ${t.value}°`).join(" · "), "heat thermal sensors", {
             children: Monitor.temps.map(t => detail(t.name, `${t.value}°C`, {

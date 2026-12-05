@@ -8,12 +8,14 @@ import qs.style
 Singleton {
     id: root
 
-    readonly property bool open: Panels.drawer
+    property string palettePage: ""
+    readonly property string sampling: palettePage === "processes" ? "processes" : (palettePage || Panels.drawer) ? "open" : "closed"
 
     property bool ready: false
     property var cpu: ({})
     property var net: ({})
     property int count: 0
+    property var processes: []
     property var byCpu: []
     property var byMem: []
     property var byGpu: []
@@ -79,6 +81,7 @@ Singleton {
         root.cpu = d.cpu;
         root.net = d.net;
         root.count = d.count;
+        root.processes = sampling === "processes" ? d.processes ?? [] : [];
         root.byCpu = d.byCpu;
         root.byMem = d.byMem;
         root.byGpu = d.byGpu;
@@ -94,9 +97,11 @@ Singleton {
         root.ready = true;
     }
 
-    onOpenChanged: {
+    onSamplingChanged: {
+        if (sampling !== "processes")
+            processes = [];
         if (proc.running)
-            proc.write(open ? "open\n" : "closed\n");
+            proc.write(sampling + "\n");
     }
 
     Process {
@@ -104,7 +109,7 @@ Singleton {
 
         running: true
         stdinEnabled: true
-        command: ["python3", `${Quickshell.shellDir}/scripts/monitor.py`, root.open ? "open" : "closed"]
+        command: ["python3", `${Quickshell.shellDir}/scripts/monitor.py`, root.sampling]
 
         stdout: SplitParser {
             onRead: data => root.load(data)

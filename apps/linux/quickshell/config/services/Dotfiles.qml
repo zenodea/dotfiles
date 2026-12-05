@@ -34,14 +34,6 @@ Singleton {
             apply("theme", otherVariant);
     }
 
-    function randomTheme(): void {
-        Quickshell.execDetached([`${root.repo}/bin/dotfiles`, "--random"]);
-    }
-
-    function randomWallpaper(): void {
-        Quickshell.execDetached([`${root.repo}/bin/dotfiles`, "--wallpaper", "random"]);
-    }
-
     function toggleAuto(): void {
         Quickshell.execDetached([`${root.repo}/bin/dotfiles`, "--auto", autoTheme ? "off" : "on"]);
         autoSoon.restart();

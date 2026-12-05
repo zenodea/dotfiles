@@ -766,7 +766,7 @@ class Monitor:
         self.disks = Disks()
         self.last = time.monotonic()
 
-    def sample(self):
+    def sample(self, include_processes=False):
         now = time.monotonic()
         span = now - self.last
         self.last = now
@@ -795,6 +795,7 @@ class Monitor:
             "cpu": cpu,
             "net": self.net.sample(span, rows),
             "count": len(rows),
+            "processes": values if include_processes else [],
             "byCpu": sorted(values, key=lambda g: (g["cpu"], g["mem"]), reverse=True)[:TOP],
             "byMem": sorted(values, key=lambda g: g["mem"], reverse=True)[:TOP],
             "byGpu": [g for g in sorted(values, key=lambda g: (g["gpu"], g["gpuMem"]), reverse=True) if g["gpu"] >= 0.001 or g["gpuMem"] > 0][:TOP],
@@ -819,7 +820,7 @@ def main():
     speed = Speed()
     monitor.sample()
     emit({"speed": speed.sample()})
-    interval = OPEN if len(sys.argv) > 1 and sys.argv[1] == "open" else CLOSED
+    mode = sys.argv[1].encode() if len(sys.argv) > 1 else b"closed"
     now = time.monotonic()
     due = now + SETTLE
     tick = now + RATE
@@ -832,8 +833,8 @@ def main():
             tick = max(tick + RATE, now + RATE / 2)
             continue
         if now >= due:
-            emit(monitor.sample())
-            due = time.monotonic() + interval
+            emit(monitor.sample(include_processes=mode == b"processes"))
+            due = time.monotonic() + (CLOSED if mode == b"closed" else OPEN)
             continue
         left = min(due, tick) - now
         if not watching:
@@ -850,11 +851,10 @@ def main():
         *lines, pending = pending.split(b"\n")
         for line in lines:
             state = line.strip()
-            if state == b"open" and interval != OPEN:
-                interval = OPEN
-                due = min(due, max(time.monotonic(), monitor.last + GAP))
-            elif state == b"closed":
-                interval = CLOSED
+            if state in (b"open", b"processes", b"closed") and state != mode:
+                mode = state
+                if mode != b"closed":
+                    due = min(due, max(time.monotonic(), monitor.last + GAP))
 
 
 if __name__ == "__main__":
