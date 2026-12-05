@@ -222,12 +222,14 @@ Item {
                 visible: root.editing && vim.mode !== "insert" && editor.activeFocus
                 readonly property rect cell: {
                     if (!visible) return Qt.rect(0, 0, 0, 0);
-                    const at = vim.visual ? vim.head : Math.min(editor.cursorPosition, vim.last(editor.cursorPosition));
+                    // A delete shortens the document before the Visual head moves.
+                    const at = Math.min(editor.length, vim.visual ? vim.head : Math.min(editor.cursorPosition, vim.last(editor.cursorPosition)));
+                    const after = Math.min(editor.length, vim.next(at));
                     const a = at === editor.cursorPosition ? editor.cursorRectangle : editor.positionToRectangle(at);
-                    const b = editor.positionToRectangle(vim.next(at));
+                    const b = editor.positionToRectangle(after);
                     const inline = a.y === b.y && a.x !== b.x;
                     return Qt.rect(inline ? Math.min(a.x, b.x) : a.x, a.y,
-                        inline ? Math.abs(b.x - a.x) : Math.max(1, metrics.advanceWidth(editor.text.slice(at, vim.next(at)) || " ")), a.height);
+                        inline ? Math.abs(b.x - a.x) : Math.max(1, metrics.advanceWidth(editor.text.slice(at, after) || " ")), a.height);
                 }
                 x: cell.x; y: cell.y; width: cell.width; height: cell.height
                 color: Theme.alpha(Theme.accent, 0.45)

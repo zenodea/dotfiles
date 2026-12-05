@@ -116,7 +116,10 @@ ShellRoot {
                 keys.keyClickChar("V", Qt.NoModifier, 0); root.key(Qt.Key_J);
                 const head = editor.positionToRectangle(editor.text.indexOf("\n") + 1);
                 root.check(page.hint.includes("VISUAL LINE") && block?.visible && block.x === head.x && block.y === head.y, "Visual Line block tracks the moving head, not the end of the highlighted line");
-                root.key(Qt.Key_Escape); root.key(Qt.Key_G); root.key(Qt.Key_G);
+                root.key(Qt.Key_Escape);
+                root.key(Qt.Key_A, Qt.ControlModifier); root.key(Qt.Key_D);
+                root.check(editor.text === "" && block.x === editor.cursorRectangle.x, "Visual delete keeps the block within the now-empty document");
+                root.key(Qt.Key_U); root.key(Qt.Key_G); root.key(Qt.Key_G);
                 root.key(Qt.Key_D); root.key(Qt.Key_D);
                 root.check(page.notes[0].text === "second line" && !page.dirty, "Vim dd saves through the same path as typing");
                 root.key(Qt.Key_U);
