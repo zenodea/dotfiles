@@ -3,6 +3,7 @@ import QtTest
 import Quickshell
 import Quickshell.Io
 import qs.palette
+import qs.style
 
 ShellRoot {
     id: root
@@ -53,6 +54,8 @@ ShellRoot {
             if (root.failed || fixture.running) return;
             const page = loader.item;
             const editor = window.contentItem.Window.window.activeFocusItem;
+            const block = page?.field?.children.find(c => c.objectName === "noteBlockCursor");
+            const caret = page?.field?.children.find(c => c.objectName === "noteInsertCaret");
             switch (root.step) {
             case -1:
                 if (!page.ready) return;
@@ -77,6 +80,7 @@ ShellRoot {
             case 0:
                 if (!page.ready) return;
                 root.check(editor.text === "x\ny", "loading the store did not replace the draft");
+                root.check(!block?.visible && caret?.width === 2 && caret.opacity === 1 && caret.color.toString() === Theme.accent.toString(), "Insert shows a thin theme-accent caret instead of a block");
                 root.firstId = page.notes[0].id;
                 root.key(Qt.Key_Escape);
                 root.check(page.editing && page.hint.includes("NORMAL"), "Escape from quick capture enters Normal mode");
@@ -108,6 +112,11 @@ ShellRoot {
                 root.check(page.notes.length === 2 && page.notes[0].text === clipboard.text, "list undo restores the whole note at its original position");
                 keys.mouseClick(page, 40, 30, Qt.LeftButton, Qt.NoModifier, 0);
                 root.check(page.editing && editor.text === clipboard.text, "clicking the first note opens it");
+                root.check(block?.visible && block.width > 1 && block.height > 1 && caret?.opacity === 0, "Normal displays a character-sized block instead of a beam");
+                keys.keyClickChar("V", Qt.NoModifier, 0); root.key(Qt.Key_J);
+                const head = editor.positionToRectangle(editor.text.indexOf("\n") + 1);
+                root.check(page.hint.includes("VISUAL LINE") && block?.visible && block.x === head.x && block.y === head.y, "Visual Line block tracks the moving head, not the end of the highlighted line");
+                root.key(Qt.Key_Escape); root.key(Qt.Key_G); root.key(Qt.Key_G);
                 root.key(Qt.Key_D); root.key(Qt.Key_D);
                 root.check(page.notes[0].text === "second line" && !page.dirty, "Vim dd saves through the same path as typing");
                 root.key(Qt.Key_U);

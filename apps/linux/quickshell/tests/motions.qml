@@ -30,6 +30,12 @@ ShellRoot {
                 if (typeof k === "string") keys.keyClickChar(k, Qt.NoModifier, 0);
                 else keys.keyClick(k, Qt.NoModifier, 0);
             }
+            function sequence(command) { for (const c of command) type(c); }
+            function sample(value, p = 0) {
+                field.text = value;
+                field.cursorPosition = p;
+                vim.reset("normal");
+            }
             onTriggered: {
                 try {
                     field.forceActiveFocus();
@@ -70,6 +76,46 @@ ShellRoot {
                     check(field.text.startsWith("a two"), "unhandled normal keys do not type");
                     type("A"); type(Qt.Key_Z); type(Qt.Key_Escape);
                     check(vim.mode === "normal" && field.text.startsWith("a twoz\n"), "A types natively then Escape returns to normal");
+                    const note = "one\nblue fox\n\nlast 📝";
+                    sample(note, 6);
+                    type("V");
+                    check(vim.mode === "vline" && field.selectedText === "blue fox\n", "V selects the whole logical line");
+                    sequence("jok");
+                    check(field.selectedText === "one\nblue fox\n\n", "linewise expansion works backwards from the swapped endpoint");
+                    type(Qt.Key_Escape);
+                    check(vim.mode === "normal" && field.text === note, "Esc cancels a line selection without editing");
+                    sequence("ggVGy");
+                    clipboard.clear(); clipboard.paste();
+                    check(clipboard.text === note, "ggVG y copies the complete note including the last character");
+                    keys.keyClick(Qt.Key_A, Qt.ControlModifier, 0);
+                    check(field.selectedText === note, "Ctrl+A selects the entire note");
+                    sequence("dp");
+                    check(field.text === note, "deleting and putting a whole note does not add a blank line");
+                    sample("one\ntwo\n"); sequence("ggVGdp");
+                    check(field.text === "one\ntwo\n", "whole-note put preserves a trailing empty line");
+                    sample("  top\nbase", 2); sequence("oz");
+                    check(field.text === "  top\nz\nbase" && vim.mode === "insert", "o opens a line below and starts typing");
+                    type(Qt.Key_Escape); sequence("Oq");
+                    check(field.text === "  top\nq\nz\nbase" && vim.mode === "insert", "O opens a line above");
+                    type(Qt.Key_Escape); sequence("ggIx");
+                    check(field.text.startsWith("  xtop\n"), "I types at the first nonblank");
+                    sample("say (old) now", 6); sequence("ci)z");
+                    check(field.text === "say (z) now" && vim.mode === "insert", "ci) replaces only the contents and starts Insert");
+                    sample("a fox-tail ran", 3);
+                    sequence("viw"); check(field.selectedText === "fox", "viw selects the word at the cursor");
+                    type(Qt.Key_Escape); sequence("vaW"); check(field.selectedText === "fox-tail ", "vaW includes punctuation and outer whitespace");
+                    sample(note, 6); sequence("vip"); check(field.selectedText === "one\nblue fox\n", "vip selects contiguous nonblank lines");
+                    type(Qt.Key_Escape); sequence("vap"); check(field.selectedText === "one\nblue fox\n\n", "vap includes the separator");
+                    sample('say "odd \\" cat"', 10); sequence('vi"');
+                    check(field.selectedText === 'odd \\" cat', "vi quote ignores an escaped quote");
+                    sample("a (outer [tiny (📝)] end)", 17); sequence("va(");
+                    check(field.selectedText === "(📝)", "around nested parentheses selects the innermost pair");
+                    sample("{prefix\n\n}", 4); sequence("vi{");
+                    check(field.selectedText === "prefix\n\n", "inside a multiline pair preserves trailing newlines");
+                    sample("x [blue] end", 4); sequence("di]");
+                    check(field.text === "x [] end", "operators use the same inside ranges as Visual");
+                    sample("unmatched(", 9); sequence("da(");
+                    check(field.text === "unmatched(", "missing pair must not delete adjoining text");
                     console.log("PASS: note motions, registers and Unicode editing");
                 } catch (e) { console.log("FAIL: " + e); }
                 Qt.quit();

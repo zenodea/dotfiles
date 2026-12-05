@@ -107,8 +107,12 @@ installed and themed, and the `rofi-dotfiles` and `rofi-power` scripts in
   use ↑/↓ or `Ctrl J/K` and Enter to edit, or just start typing to create a note.
   In the list, `Ctrl+D` deletes a note and `Ctrl+Z` restores it. Empty notes
   aren’t kept. New notes start in Insert mode; existing notes open in Normal
-  mode with Vim motions (`dd`, `yy`, `p`, `v`). Esc goes from Insert to Normal,
-  then exits Notes to Home. Backspace in Normal returns to the note list. Home shows commands, not note contents.
+  mode with Vim motions. `viw` selects a word, `vip` a paragraph, `V` whole
+  lines, and `ggVG` or `Ctrl+A` the whole note; `y` copies and `d` deletes
+  the selection. `o`/`O` start typing on a new line below/above. The cursor
+  uses the theme accent: a block in Normal and Visual, a thin caret in Insert.
+  Esc goes from Insert to Normal, then exits Notes to Home. Backspace in Normal
+  returns to the note list. Home shows commands, not note contents.
   Inside a page, type to filter, move with arrows or `Ctrl H/J/K/L`, and press
   Esc for a clean Home search.
   Theme starts in night mode. Tab switches between night and light previews

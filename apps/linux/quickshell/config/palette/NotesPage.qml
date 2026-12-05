@@ -14,8 +14,8 @@ Item {
         if (!ready) return "Opening notes…";
         if (!editing) return removed ? "Note deleted  ·  Ctrl+Z Undo  ·  Type a new note" : "Type a new note  ·  ↑↓ Select  ·  Enter Open  ·  Ctrl+D Delete  ·  Esc Back";
         if (vim.mode === "insert") return "INSERT  ·  Esc Normal";
-        if (vim.mode === "visual") return "VISUAL  ·  y Copy  ·  d Delete  ·  Esc Normal";
-        return `NORMAL${vim.pending ? "  " + vim.pending : ""}  ·  i Insert  ·  v Select  ·  Backspace List  ·  Esc Home`;
+        if (vim.visual) return `${vim.mode === "vline" ? "VISUAL LINE" : "VISUAL"}${vim.pending ? "  " + vim.pending : ""}  ·  iw Word  ·  ip Paragraph  ·  y Copy  ·  d Delete  ·  Esc Normal`;
+        return `NORMAL${vim.pending ? "  " + vim.pending : ""}  ·  i Insert  ·  v/V Select  ·  Ctrl+A All  ·  Backspace List  ·  Esc Home`;
     }
     readonly property alias field: editor
     readonly property string stateDir: `${Quickshell.env("XDG_STATE_HOME") || `${Quickshell.env("HOME")}/.local/state`}/dotfiles`
@@ -208,6 +208,32 @@ Item {
             font.pixelSize: 14
             selectionColor: Theme.alpha(Theme.accent, 0.35)
             selectedTextColor: Theme.fgBright
+            // Qt places the Insert caret. In Visual the active character can be on a
+            // different line from Qt's selection endpoint, so draw the block there.
+            cursorDelegate: Rectangle {
+                objectName: "noteInsertCaret"
+                width: 2
+                color: Theme.accent
+                opacity: root.editing && vim.mode === "insert" ? 1 : 0
+            }
+            FontMetrics { id: metrics; font: editor.font }
+            Rectangle {
+                objectName: "noteBlockCursor"
+                visible: root.editing && vim.mode !== "insert" && editor.activeFocus
+                readonly property rect cell: {
+                    if (!visible) return Qt.rect(0, 0, 0, 0);
+                    const at = vim.visual ? vim.head : Math.min(editor.cursorPosition, vim.last(editor.cursorPosition));
+                    const a = at === editor.cursorPosition ? editor.cursorRectangle : editor.positionToRectangle(at);
+                    const b = editor.positionToRectangle(vim.next(at));
+                    const inline = a.y === b.y && a.x !== b.x;
+                    return Qt.rect(inline ? Math.min(a.x, b.x) : a.x, a.y,
+                        inline ? Math.abs(b.x - a.x) : Math.max(1, metrics.advanceWidth(editor.text.slice(at, vim.next(at)) || " ")), a.height);
+                }
+                x: cell.x; y: cell.y; width: cell.width; height: cell.height
+                color: Theme.alpha(Theme.accent, 0.45)
+                border.color: Theme.accent
+                z: 1
+            }
             background: Rectangle { color: Theme.alpha(Theme.fg, 0.04) }
             Keys.onEscapePressed: {
                 if (root.editing && vim.mode !== "normal") {
