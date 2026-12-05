@@ -9,11 +9,20 @@ import qs.style
 Item {
     id: root
 
-    readonly property string hint: problem || (!ready ? "Opening notes…" : editing ? "Esc Return to notes" : "Type a new note  ·  ↑↓ Select  ·  Enter Open  ·  Esc Back")
+    readonly property string hint: {
+        if (problem) return problem;
+        if (!ready) return "Opening notes…";
+        if (!editing) return removed ? "Note deleted  ·  Ctrl+Z Undo  ·  Type a new note" : "Type a new note  ·  ↑↓ Select  ·  Enter Open  ·  Ctrl+D Delete  ·  Esc Back";
+        if (vim.mode === "insert") return "INSERT  ·  Esc Normal";
+        if (vim.mode === "visual") return "VISUAL  ·  y Copy  ·  d Delete  ·  Esc Normal";
+        return `NORMAL${vim.pending ? "  " + vim.pending : ""}  ·  i Insert  ·  v Select  ·  Backspace List  ·  Esc Home`;
+    }
+    readonly property alias field: editor
     readonly property string stateDir: `${Quickshell.env("XDG_STATE_HOME") || `${Quickshell.env("HOME")}/.local/state`}/dotfiles`
     readonly property string notePath: `${stateDir}/palette-notes.json`
     property var notes: []
     property int editIndex: -1
+    property var removed: null
     readonly property bool editing: editIndex >= 0
     property bool ready: false
     property bool dirty: false
@@ -23,14 +32,17 @@ Item {
     function showList(index: int): void {
         editIndex = -1;
         editor.text = "";
-        list.currentIndex = index;
-        if (index >= 0) list.positionViewAtIndex(index, ListView.Contain);
+        vim.reset("insert");
+        notes = nonempty(notes);
+        list.currentIndex = Math.min(index, notes.length - 1);
+        if (list.currentIndex >= 0) list.positionViewAtIndex(list.currentIndex, ListView.Contain);
         if (visible) editor.forceActiveFocus();
     }
 
     function open(): void {
         // A failed write leaves the draft in notes, even while this page is hidden.
         if (!dirty) notes = [];
+        removed = null;
         showList(notes.length ? 0 : -1);
         if (dirty && ready) return;
         ready = false;
@@ -40,9 +52,11 @@ Item {
 
     function openNote(index: int): void {
         if (index < 0 || index >= notes.length) return;
+        removed = null;
         editIndex = index;
         editor.text = notes[index].text;
-        editor.cursorPosition = editor.length;
+        editor.cursorPosition = 0;
+        vim.reset("normal");
         editor.forceActiveFocus();
     }
 
@@ -50,9 +64,51 @@ Item {
         return rows.reduce((last, n) => Math.max(last, n.id), 0);
     }
 
+    function nonempty(rows: var): var {
+        return rows.filter(n => n.text.trim().length > 0);
+    }
+
     function save(): void {
         dirty = true;
-        if (ready) file.setText(JSON.stringify(notes));
+        // Keep an empty draft in the editor, never in the saved list.
+        if (ready) file.setText(JSON.stringify(nonempty(notes)));
+    }
+
+    function recordEdit(): void {
+        const text = editor.text;
+        if (!editing) {
+            if (!text.length) return;
+            removed = null;
+            notes = [{ id: maxId(notes) + 1, text }, ...notes];
+            editIndex = 0;
+        } else {
+            if (notes[editIndex].text === text) return;
+            notes[editIndex].text = text;
+        }
+        save();
+    }
+
+    function leaveEditor(): void {
+        if (dirty) save();
+        showList(editIndex);
+    }
+
+    function deleteSelected(): void {
+        const index = list.currentIndex;
+        if (!ready || !notes[index]) return;
+        removed = { index, note: notes[index] };
+        notes = notes.filter((_, i) => i !== index);
+        showList(index);
+        save();
+    }
+
+    function undoDelete(): void {
+        if (!removed) return;
+        const index = removed.index;
+        notes = [...notes.slice(0, index), removed.note, ...notes.slice(index)];
+        removed = null;
+        showList(index);
+        save();
     }
 
     onVisibleChanged: if (visible) open()
@@ -108,7 +164,8 @@ Item {
                     root.notes = [...root.notes.map(n => ({ id: ++id, text: n.text })), ...rows];
                     root.save();
                 } else {
-                    root.notes = rows;
+                    root.notes = root.nonempty(rows);
+                    if (root.notes.length !== rows.length) root.save();
                 }
                 if (!root.editing) root.showList(root.notes.length ? 0 : -1);
             } catch (_) {
@@ -121,6 +178,12 @@ Item {
             root.problem = "";
         }
         onSaveFailed: root.problem = "Not saved  ·  Copy your text or edit to retry"
+    }
+
+    NoteMotions {
+        id: vim
+        editor: root.field
+        onEdited: root.recordEdit()
     }
 
     // Keep native text input focused in the list: paste, dead keys and IME commits
@@ -147,18 +210,29 @@ Item {
             selectedTextColor: Theme.fgBright
             background: Rectangle { color: Theme.alpha(Theme.fg, 0.04) }
             Keys.onEscapePressed: {
-                if (root.editing) {
-                    if (root.dirty) root.save();
-                    root.showList(root.editIndex);
-                } else {
-                    root.backRequested();
+                if (root.editing && vim.mode !== "normal") {
+                    vim.leaveMode();
+                    return;
                 }
+                if (root.editing) root.leaveEditor();
+                root.backRequested();
             }
             Keys.onPressed: event => {
-                if (root.editing || event.matches(StandardKey.Paste)) return;
+                if (root.editing) {
+                    if (vim.mode === "normal" && event.key === Qt.Key_Backspace && event.modifiers === Qt.NoModifier) {
+                        root.leaveEditor();
+                        event.accepted = true;
+                    } else {
+                        event.accepted = vim.handle(event);
+                    }
+                    return;
+                }
+                if (event.matches(StandardKey.Paste)) return;
                 const ctrl = event.modifiers === Qt.ControlModifier;
                 let by = 0;
-                if (event.key === Qt.Key_Down || (ctrl && (event.key === Qt.Key_J || event.key === Qt.Key_N))) by = 1;
+                if (ctrl && event.key === Qt.Key_D) { if (!event.isAutoRepeat) root.deleteSelected(); }
+                else if (ctrl && event.key === Qt.Key_Z) root.undoDelete();
+                else if (event.key === Qt.Key_Down || (ctrl && (event.key === Qt.Key_J || event.key === Qt.Key_N))) by = 1;
                 else if (event.key === Qt.Key_Up || (ctrl && (event.key === Qt.Key_K || event.key === Qt.Key_P))) by = -1;
                 else if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) root.openNote(list.currentIndex);
                 else if (event.key !== Qt.Key_Tab && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) return;
@@ -168,16 +242,7 @@ Item {
                 }
                 event.accepted = true;
             }
-            onTextEdited: {
-                if (!root.editing) {
-                    if (!text.length) return;
-                    root.notes = [{ id: root.maxId(root.notes) + 1, text }, ...root.notes];
-                    root.editIndex = 0;
-                } else {
-                    root.notes[root.editIndex].text = text;
-                }
-                root.save();
-            }
+            onTextEdited: root.recordEdit()
         }
     }
 

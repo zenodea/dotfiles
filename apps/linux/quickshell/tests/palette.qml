@@ -187,9 +187,9 @@ ShellRoot {
             const editor = view.Window.window.activeFocusItem;
             check(view.pageItem?.editing && editor?.text === "x" && !search.query && !view.input.text, "typing from the list starts a note without losing the first key");
             keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
-            check(view.notesPage && !view.pageItem?.editing, "Escape from the note returns to the list");
+            check(view.notesPage && view.pageItem?.editing && view.pageItem.hint.includes("NORMAL"), "Escape enters Normal mode without leaving the note");
             keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
-            check(!view.pageItem && !search.scope && view.input.activeFocus && Panels.palette, "Escape from the list returns focus to empty Home");
+            check(!view.pageItem && !search.scope && view.input.activeFocus && !view.input.text && Panels.palette, "Escape from Normal exits Notes to empty Home");
             view.input.text = "memory";
         },
         () => {

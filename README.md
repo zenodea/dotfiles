@@ -105,7 +105,10 @@ installed and themed, and the `rofi-dotfiles` and `rofi-power` scripts in
   shows discovery, pairing progress and confirmations in the palette. Bluetooth
   PINs and Wi-Fi passwords use masked fields, not search. `Notes` opens a list:
   use ↑/↓ or `Ctrl J/K` and Enter to edit, or just start typing to create a note.
-  Notes save locally as you type; Esc returns to the list. Home shows commands, not their contents.
+  In the list, `Ctrl+D` deletes a note and `Ctrl+Z` restores it. Empty notes
+  aren’t kept. New notes start in Insert mode; existing notes open in Normal
+  mode with Vim motions (`dd`, `yy`, `p`, `v`). Esc goes from Insert to Normal,
+  then exits Notes to Home. Backspace in Normal returns to the note list. Home shows commands, not note contents.
   Inside a page, type to filter, move with arrows or `Ctrl H/J/K/L`, and press
   Esc for a clean Home search.
   Theme starts in night mode. Tab switches between night and light previews

@@ -45,6 +45,8 @@ diff -u <(printf '%s\n' --theme ayu-light) "$fixture/state/theme-calls"
 
 cp -- "$here/notes.qml" "$fixture/shell.qml"
 XDG_STATE_HOME="$fixture/notes-state" run_test 'PASS: local notes, focus, immediate reopen and I/O errors'
+cp -- "$here/motions.qml" "$fixture/shell.qml"
+run_test 'PASS: note motions, registers and Unicode editing'
 
 # Test the actual BlueZ protocol on a private bus, and its launcher UI with a fake device.
 "$here/pair-bluetooth.py"

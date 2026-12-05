@@ -61,6 +61,12 @@ ShellRoot {
                 root.key(Qt.Key_A, Qt.AltModifier);
                 root.key(Qt.Key_Return);
                 root.check(!page.editing, "shortcuts and empty-list Return do not create a note");
+                for (const keys of [[Qt.Key_Space], [Qt.Key_X, Qt.Key_Backspace]]) {
+                    for (const k of keys) root.key(k);
+                    root.key(Qt.Key_Escape); // Insert → Normal
+                    root.key(Qt.Key_Backspace); // Normal → list
+                    root.check(!page.editing && !page.notes.length && !root.back, "abandoned empty drafts do not create list entries");
+                }
                 page.open();
                 root.check(!page.ready, "store is loading");
                 root.key(Qt.Key_X);
@@ -73,30 +79,40 @@ ShellRoot {
                 root.check(editor.text === "x\ny", "loading the store did not replace the draft");
                 root.firstId = page.notes[0].id;
                 root.key(Qt.Key_Escape);
-                root.check(!root.back && !page.editing && !page.dirty, "Escape saves back to the list");
+                root.check(page.editing && page.hint.includes("NORMAL"), "Escape from quick capture enters Normal mode");
+                root.key(Qt.Key_Backspace);
+                root.check(!root.back && !page.editing && !page.dirty, "Backspace from Normal returns to the list");
                 clipboard.selectAll();
                 clipboard.copy();
                 root.key(Qt.Key_V, Qt.ControlModifier);
                 root.check(page.editing && editor.text === clipboard.text, "pasting Unicode starts a second note with the complete paste");
                 root.key(Qt.Key_Escape);
+                root.key(Qt.Key_Backspace);
                 root.key(Qt.Key_J, Qt.ControlModifier);
                 root.key(Qt.Key_Return);
                 root.check(editor.text === "x\ny", "Ctrl+J selects the first-created note below the new one");
-                root.key(Qt.Key_Escape);
+                root.key(Qt.Key_Backspace);
                 root.key(Qt.Key_K, Qt.ControlModifier);
                 root.key(Qt.Key_Enter);
                 root.check(editor.text === clipboard.text, "Ctrl+K selects the previous note");
                 root.key(Qt.Key_Escape);
-                root.key(Qt.Key_Escape);
-                root.check(root.back && !page.dirty, "Escape from list requests back");
+                root.check(root.back && !page.dirty, "Escape in Normal exits Notes directly");
                 root.reload();
                 break;
             case 1:
                 if (!page.ready) return;
                 root.check(!page.editing && page.notes.length === 2, "immediate reopen begins with both notes on the list");
+                root.key(Qt.Key_D, Qt.ControlModifier);
+                root.check(!page.editing && page.notes.length === 1 && page.notes[0].id === root.firstId, "Ctrl+D deletes only the selected note");
+                root.key(Qt.Key_Z, Qt.ControlModifier);
+                root.check(page.notes.length === 2 && page.notes[0].text === clipboard.text, "list undo restores the whole note at its original position");
                 keys.mouseClick(page, 40, 30, Qt.LeftButton, Qt.NoModifier, 0);
                 root.check(page.editing && editor.text === clipboard.text, "clicking the first note opens it");
-                root.key(Qt.Key_Escape);
+                root.key(Qt.Key_D); root.key(Qt.Key_D);
+                root.check(page.notes[0].text === "second line" && !page.dirty, "Vim dd saves through the same path as typing");
+                root.key(Qt.Key_U);
+                root.check(page.notes[0].text === clipboard.text && !page.dirty, "Vim undo also saves");
+                root.key(Qt.Key_Backspace);
                 root.key(Qt.Key_Down);
                 root.key(Qt.Key_Up);
                 root.key(Qt.Key_Down);
@@ -105,6 +121,8 @@ ShellRoot {
                 fixture.exec(["sh", "-ec", 'test "$(stat -c %a "$1")" = 600; mv -- "$1" "$1.bak"; mkdir -- "$1"', "test", page.notePath]);
                 break;
             case 2:
+                keys.keyClickChar("G", Qt.NoModifier, 0);
+                keys.keyClickChar("A", Qt.NoModifier, 0); // append at end of last line
                 root.key(Qt.Key_Z);
                 root.check(page.dirty && page.problem && editor.text === "x\nyz", "failed save marks the draft unsaved");
                 loader.visible = false;
@@ -126,7 +144,8 @@ ShellRoot {
             case 5:
                 if (!page.ready) return;
                 root.check(page.notes.length === 2 && page.notes[1].text === "x\ny", "failed write leaves the original store intact");
-                fixture.exec(["sh", "-ec", 'mv -- "$1" "$1.bak"; printf "legacy\\ntext\\n" > "$2/palette-notes.txt"', "test", page.notePath, page.stateDir]);
+                root.key(Qt.Key_D, Qt.ControlModifier);
+                fixture.exec(["sh", "-ec", 'jq -e "length == 1" "$1" > /dev/null; mv -- "$1" "$1.bak"; printf "legacy\\ntext\\n" > "$2/palette-notes.txt"', "test", page.notePath, page.stateDir]);
                 break;
             case 6:
                 root.reload();
@@ -135,6 +154,8 @@ ShellRoot {
                 if (!page.ready) return;
                 root.check(page.notes.length === 1 && page.notes[0].text === "legacy\ntext\n", "legacy note is imported exactly");
                 root.key(Qt.Key_Return);
+                keys.keyClickChar("G", Qt.NoModifier, 0);
+                keys.keyClickChar("A", Qt.NoModifier, 0);
                 root.key(Qt.Key_Z);
                 root.key(Qt.Key_Escape);
                 root.reload();
