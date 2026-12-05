@@ -100,7 +100,10 @@ installed and themed, and the `rofi-dotfiles` and `rofi-power` scripts in
   order. Each system entry opens a monitor page (e.g. `CPU`, `Processes`,
   `Memory`, `Disk`, `Network`). `Wi-Fi`, `Bluetooth` and `VPN` open connection
   settings. `Input` handles microphones; `Output` handles playback devices and
-  app volume. `Power profile` and `Battery` let you select a supported power mode.
+  app volume. `Battery` offers power profiles and charge limits on supported
+  hardware. Each selector is one vertical stop; browse across with `Ctrl H/L`.
+  `Workspaces` groups open windows by workspace; type a program name or window
+  title to filter, then press Enter to focus it.
   Opening settings does not change device state. `Bluetooth` → `Pair new device…`
   shows discovery, pairing progress and confirmations in the palette. Bluetooth
   PINs and Wi-Fi passwords use masked fields, not search. `Notes` opens a list:
@@ -112,7 +115,8 @@ installed and themed, and the `rofi-dotfiles` and `rofi-power` scripts in
   the selection. `o`/`O` start typing on a new line below/above. The cursor
   uses the theme accent: a block in Normal and Visual, a thin caret in Insert.
   Esc goes from Insert to Normal, then exits Notes to Home. Backspace in Normal
-  returns to the note list. Home shows commands, not note contents.
+  returns to the note list. From Clipboard (`;`), Tab → `Save as note` opens
+  the selected text in Notes without pasting it. Home shows commands, not note contents.
   Inside a page, type to filter, move with arrows or `Ctrl H/J/K/L`, and press
   Esc for a clean Home search.
   Theme starts in night mode. Tab switches between night and light previews

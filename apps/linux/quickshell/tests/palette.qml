@@ -190,6 +190,24 @@ ShellRoot {
             check(view.notesPage && view.pageItem?.editing && view.pageItem.hint.includes("NORMAL"), "Escape enters Normal mode without leaving the note");
             keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
             check(!view.pageItem && !search.scope && view.input.activeFocus && !view.input.text && Panels.palette, "Escape from Normal exits Notes to empty Home");
+            view.input.text = "Workspaces";
+            check(first().opens?.workspaces, "Home offers the Workspaces page");
+            if (first().opens?.workspaces) view.accept();
+        },
+        () => {
+            check(view.workspacePage && view.pageItem && !Monitor.palettePage && !Panels.anyOpen, "Workspaces opens in Zen without a drawer or system sampling");
+            if (view.workspacePage) {
+                let focused = "";
+                const window = title => ({title, wayland: {appId: "org.test.FixtureEditor", activate: () => focused = title}});
+                view.pageItem.workspaces = [{id: 2, name: "2", toplevels: {values: [window("first"), window("second")]}}];
+                view.input.text = "fixtureeditor";
+                keys.keyClick(Qt.Key_L, Qt.ControlModifier, 0);
+                check(view.pageItem.selected?.windows.length === 2 && view.pageItem.column === 1 && !focused && Panels.palette, "program search and horizontal selection leave focus unchanged");
+                keys.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
+                check(focused === "second" && !Panels.palette, "Enter focuses the selected mock window and dismisses");
+                Panels.togglePalette();
+                search.scope = null;
+            }
             view.input.text = "memory";
         },
         () => {

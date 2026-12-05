@@ -13,13 +13,22 @@ Singleton {
     readonly property string verb: "Run"
     readonly property string glyph: "\u{f018d}"
 
+    readonly property var notesPage: ({ notes: true, label: "Notes", pageCommand: "Notes", hint: "" })
+
     readonly property var entries: [
         {
             name: "Notes",
             sub: "Open a note or start typing a new one",
             keywords: "scratchpad quick notes jot memo text",
             icon: "󰎞",
-            opens: { notes: true, label: "Notes", pageCommand: "Notes", hint: "" }
+            opens: root.notesPage
+        },
+        {
+            name: "Workspaces",
+            sub: "Find a running program or window by workspace",
+            keywords: "workspace windows desktops apps programs switch focus hyprland",
+            icon: "󰖯",
+            opens: { workspaces: true, label: "Workspaces", pageCommand: "Workspaces", hint: "Search programs, window titles or workspaces…" }
         },
         {
             name: "Keep awake",

@@ -19,6 +19,7 @@ Singleton {
         const q = query.trim().toLowerCase();
         return ClipboardHistory.entries.filter(e => !q || e.preview.toLowerCase().includes(q)).map(e => ({
                     kind: "clip",
+                    textClip: e.kind === "text",
                     name: e.id,
                     title: e.kind === "image" ? `Image (${e.preview})` : e.preview,
                     image: e.kind === "image" ? ClipboardHistory.path(e.id) : "",
@@ -45,6 +46,12 @@ Singleton {
                 label: "Copy",
                 run: () => ClipboardHistory.copy(item.name)
             },
+            ...(item.textClip ? [{
+                label: "Save as note",
+                stay: true,
+                unlogged: true,
+                opens: Object.assign({}, CommandProvider.notesPage, { clipboardId: item.name })
+            }] : []),
             {
                 label: "Delete",
                 stay: true,

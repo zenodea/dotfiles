@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Controls as Controls
 import Quickshell
 import Quickshell.Io
+import qs.services
 import qs.style
 
 Item {
@@ -72,6 +73,17 @@ Item {
         dirty = true;
         // Keep an empty draft in the editor, never in the saved list.
         if (ready) file.setText(JSON.stringify(nonempty(notes)));
+    }
+
+    function importClip(id: string): void {
+        const text = ClipboardHistory.readText(id);
+        if (!text.trim()) {
+            problem = "Clipboard entry is empty or no longer available";
+            return;
+        }
+        notes = [{ id: maxId(notes) + 1, text }, ...notes];
+        openNote(0);
+        save();
     }
 
     function recordEdit(): void {

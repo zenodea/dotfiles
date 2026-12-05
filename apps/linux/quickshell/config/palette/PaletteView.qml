@@ -43,7 +43,8 @@ Rectangle {
     readonly property var results: themePage ? model.results.filter(e => e.item?.light === lightThemes) : model.results
     readonly property var resultView: model.gridPage ? grid : list
     readonly property bool notesPage: model.scope?.notes === true
-    readonly property bool appPage: !!(model.monitorPage || model.settingsPage || notesPage)
+    readonly property bool workspacePage: model.scope?.workspaces === true
+    readonly property bool appPage: !!(model.monitorPage || model.settingsPage || notesPage || workspacePage)
     readonly property var pageItem: notesPage ? notesBody.item : pageBody.item
     readonly property var current: {
         const entry = results[resultView.currentIndex];
@@ -147,6 +148,10 @@ Rectangle {
         function onScopeChanged(): void {
             root.lightThemes = false;
             root.reset();
+            const destination = root.model.scope;
+            if (destination?.clipboardId) Qt.callLater(() => {
+                if (root.visible && root.model.scope === destination) notesBody.item?.importClip(destination.clipboardId);
+            });
             if (root.themePage)
                 root.selectTheme(root.model.results.find(e => e.item?.current)?.item.base ?? "");
             else if (root.model.gridPage)
@@ -289,7 +294,7 @@ Rectangle {
                         event.accepted = true;
                         return;
                     }
-                    if (!root.acting && (root.model.gridPage || root.model.settingsPage || root.model.monitorPage === "processes" || root.pageItem?.profiles?.length)) {
+                    if (!root.acting && (root.model.gridPage || typeof root.pageItem?.horizontal === "function")) {
                         const left = (event.modifiers === Qt.NoModifier && event.key === Qt.Key_Left) || (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_H);
                         const right = (event.modifiers === Qt.NoModifier && event.key === Qt.Key_Right) || (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_L);
                         if (left || right) {
@@ -350,6 +355,7 @@ Rectangle {
                 x: root.pad
                 y: 10
                 text: {
+                    if (root.workspacePage) return "WORKSPACES";
                     if (root.notesPage) return root.pageItem?.editing ? "EDIT NOTE" : "NOTES";
                     if (root.model.settingsPage) return "SETTINGS";
                     if (root.model.monitorPage) return "LIVE MONITOR";
@@ -430,8 +436,15 @@ Rectangle {
             height: root.rows * root.rowHeight
             active: root.visible && root.appPage && !root.notesPage
             visible: active
-            sourceComponent: root.model.settingsPage ? settingsApp : root.model.monitorPage === "system-detail" ? detailApp : root.model.monitorPage === "network" ? networkApp : computeApp
+            sourceComponent: root.workspacePage ? workspaceApp : root.model.settingsPage ? settingsApp : root.model.monitorPage === "system-detail" ? detailApp : root.model.monitorPage === "network" ? networkApp : computeApp
 
+            Component {
+                id: workspaceApp
+                WorkspacePage {
+                    query: root.model.query
+                    onActivated: root.dismissed()
+                }
+            }
             Component {
                 id: settingsApp
                 SettingsPage {

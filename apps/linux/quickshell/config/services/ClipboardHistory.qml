@@ -24,6 +24,17 @@ Singleton {
         Notices.show("Clipboard", "Copied", "󰅍");
     }
 
+    function readText(id: string): string {
+        // Read the selected history file, not the current clipboard or its truncated preview.
+        if (!/^[0-9a-f]{16}$/.test(id) || !entries.some(e => e.id === id && e.kind === "text")) return "";
+        reader.path = `${store}/${id}`;
+        const text = reader.text();
+        reader.path = "";
+        return text;
+    }
+
+    FileView { id: reader; blockLoading: true; preload: false; printErrors: false }
+
     function path(id: string): string {
         return `file://${root.store}/${id}`;
     }

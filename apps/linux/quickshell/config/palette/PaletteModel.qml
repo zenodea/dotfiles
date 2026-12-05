@@ -142,7 +142,7 @@ Scope {
                 {
                     label: "Open",
                     stay: true,
-                    run: () => root.scope = entry.opens
+                    opens: entry.opens
                 },
                 pinAction(entry)
             ];
@@ -189,7 +189,8 @@ Scope {
             });
             save();
         }
-        action.run();
+        if (action.opens) scope = action.opens;
+        else action.run();
     }
 
     Component.onCompleted: {

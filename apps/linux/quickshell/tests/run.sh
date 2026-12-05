@@ -6,9 +6,18 @@ fixture=$(mktemp -d)
 trap 'rm -rf -- "$fixture"' EXIT
 
 for directory in "$here/../config/"*/; do
-    ln -s -- "$directory" "$fixture/$(basename -- "$directory")"
+    if [[ $(basename -- "$directory") == scripts ]]; then
+        cp -R -- "$directory" "$fixture/scripts"
+    else
+        ln -s -- "$directory" "$fixture/$(basename -- "$directory")"
+    fi
 done
 cp -- "$here/shell.qml" "$fixture/shell.qml"
+# Never probe firmware or write a hardware charging threshold in tests.
+cat >"$fixture/scripts/charge.sh" <<'SH'
+if [[ $1 == set ]]; then printf '%s\n' "$2" >>"$XDG_CACHE_HOME/charge-calls";
+else printf '%s\n' '{"supported":true,"writable":true,"backend":"fixture","limit":80}'; fi
+SH
 
 # Isolate the persistent mode marker and compositor connection from the live session.
 mkdir -m 700 "$fixture/runtime"
@@ -17,6 +26,7 @@ export XDG_RUNTIME_DIR="$fixture/runtime"
 export HYPRLAND_INSTANCE_SIGNATURE=quickshell-tests-no-compositor
 export WAYLAND_DISPLAY="$fixture/runtime/no-display"
 export XDG_CACHE_HOME="$fixture/cache"
+export XDG_STATE_HOME="$fixture/state"
 mkdir -p "$XDG_CACHE_HOME/dotfiles"
 printf '%s 2 1\n' "$(date +%s)" >"$XDG_CACHE_HOME/dotfiles/updates"
 
@@ -26,7 +36,7 @@ run_test() {
         grep -E 'FAIL:|ERROR|WARN|PASS:' "$fixture/output" || true
         exit 1
     }
-    grep -F "$1" "$fixture/output"
+    grep -F "$1" "$fixture/output" || { grep -E 'FAIL:|ERROR|WARN' "$fixture/output"; return 1; }
     ! grep -E 'FAIL:|ERROR|TypeError|ReferenceError' "$fixture/output" | grep -vF 'quickshell.network: Network will not work. Could not find an available backend.'
 }
 
@@ -45,14 +55,27 @@ diff -u <(printf '%s\n' --theme ayu-light) "$fixture/state/theme-calls"
 
 cp -- "$here/notes.qml" "$fixture/shell.qml"
 XDG_STATE_HOME="$fixture/notes-state" run_test 'PASS: local notes, focus, immediate reopen and I/O errors'
+# Full multiline text differs from the history row's one-line, 400-byte preview.
+printf '  café\n%0450d\nlast line\n' 0 >"$fixture/note-text"
+bash "$fixture/scripts/clipboard.sh" add text text/plain <"$fixture/note-text" >/dev/null
+cp -- "$here/clipboard-note.qml" "$fixture/shell.qml"
+XDG_STATE_HOME="$fixture/clip-state" run_test 'PASS: clipboard to Notes without truncation or query history'
+jq -je 'if length == 1 then .[0].text else error("expected one note") end' "$fixture/clip-state/dotfiles/palette-notes.json" | cmp - "$fixture/note-text"
+
 cp -- "$here/motions.qml" "$fixture/shell.qml"
 run_test 'PASS: note motions, registers and Unicode editing'
+
+cp -- "$here/workspaces.qml" "$fixture/shell.qml"
+run_test 'PASS: workspace grouping, search, navigation and activation'
+
+test ! -e "$XDG_CACHE_HOME/charge-calls"
+cp -- "$here/charge-limits.qml" "$fixture/shell.qml"
+run_test 'PASS: battery profile and charge-limit strips'
+diff -u <(printf '90\n') "$XDG_CACHE_HOME/charge-calls"
 
 # Test the actual BlueZ protocol on a private bus, and its launcher UI with a fake device.
 "$here/pair-bluetooth.py"
 cp -- "$here/pairing.qml" "$fixture/shell.qml"
-unlink "$fixture/scripts"
-mkdir "$fixture/scripts"
 cat >"$fixture/scripts/pair-bluetooth.py" <<'PY'
 #!/usr/bin/python3
 import json, sys

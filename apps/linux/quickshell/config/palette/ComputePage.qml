@@ -36,9 +36,10 @@ Item {
         }
     }
 
-    function horizontal(by: int): void {
-        if (processes && by !== 0)
-            sortByRam = !sortByRam;
+    function horizontal(by: int): bool {
+        if (!processes || !by) return false;
+        sortByRam = !sortByRam;
+        return true;
     }
 
     function resetPosition(): void {
