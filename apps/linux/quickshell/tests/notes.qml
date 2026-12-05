@@ -7,11 +7,12 @@ import qs.palette
 ShellRoot {
     id: root
 
-    // This test temporarily replaces its own note with a directory to induce I/O errors.
+    // This test replaces its own store with a directory to induce a write failure.
     readonly property bool isolated: Quickshell.env("XDG_STATE_HOME") === `${Quickshell.shellDir}/notes-state`
-    property int step: 0
+    property int step: -1
     property bool back: false
     property bool failed: false
+    property int firstId: -1
 
     function check(ok: bool, message: string): void {
         if (!ok) {
@@ -20,6 +21,8 @@ ShellRoot {
             Qt.quit();
         }
     }
+    function key(k, mods = Qt.NoModifier) { keys.keyClick(k, mods, 0); }
+    function reload(): void { loader.active = false; loader.active = true; }
 
     TestEvent { id: keys }
     FloatingWindow {
@@ -27,6 +30,7 @@ ShellRoot {
         visible: true
         implicitWidth: 718
         implicitHeight: 320
+        TextEdit { id: clipboard; visible: false; text: "東京 café\nsecond line" }
         Loader {
             id: loader
             anchors.fill: parent
@@ -37,7 +41,7 @@ ShellRoot {
 
     Process {
         id: fixture
-        onExited: (code, status) => root.check(code === 0 && status === 0, "could not prepare test fixture")
+        onExited: (code, status) => root.check(code === 0 && status === 0, "fixture or on-disk check failed")
     }
 
     Timer {
@@ -50,44 +54,106 @@ ShellRoot {
             const page = loader.item;
             const editor = window.contentItem.Window.window.activeFocusItem;
             switch (root.step) {
+            case -1:
+                if (!page.ready) return;
+                root.check(!page.editing && !page.notes.length, "fresh Notes opens on the empty list");
+                root.key(Qt.Key_J, Qt.ControlModifier);
+                root.key(Qt.Key_A, Qt.AltModifier);
+                root.key(Qt.Key_Return);
+                root.check(!page.editing, "shortcuts and empty-list Return do not create a note");
+                page.open();
+                root.check(!page.ready, "store is loading");
+                root.key(Qt.Key_X);
+                root.key(Qt.Key_Return);
+                root.key(Qt.Key_Y);
+                root.check(page.editing && editor.text === "x\ny", "first keystroke during loading starts a multiline note");
+                break;
             case 0:
                 if (!page.ready) return;
-                root.check(editor?.text === "", "fresh scratchpad takes focus");
-                keys.keyClick(Qt.Key_X, Qt.NoModifier, 0);
-                keys.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
-                keys.keyClick(Qt.Key_Y, Qt.NoModifier, 0);
-                keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
-                root.check(root.back && !page.dirty, "Escape requests back with the edit already saved");
-                loader.active = false;
-                loader.active = true;
+                root.check(editor.text === "x\ny", "loading the store did not replace the draft");
+                root.firstId = page.notes[0].id;
+                root.key(Qt.Key_Escape);
+                root.check(!root.back && !page.editing && !page.dirty, "Escape saves back to the list");
+                clipboard.selectAll();
+                clipboard.copy();
+                root.key(Qt.Key_V, Qt.ControlModifier);
+                root.check(page.editing && editor.text === clipboard.text, "pasting Unicode starts a second note with the complete paste");
+                root.key(Qt.Key_Escape);
+                root.key(Qt.Key_J, Qt.ControlModifier);
+                root.key(Qt.Key_Return);
+                root.check(editor.text === "x\ny", "Ctrl+J selects the first-created note below the new one");
+                root.key(Qt.Key_Escape);
+                root.key(Qt.Key_K, Qt.ControlModifier);
+                root.key(Qt.Key_Enter);
+                root.check(editor.text === clipboard.text, "Ctrl+K selects the previous note");
+                root.key(Qt.Key_Escape);
+                root.key(Qt.Key_Escape);
+                root.check(root.back && !page.dirty, "Escape from list requests back");
+                root.reload();
                 break;
             case 1:
                 if (!page.ready) return;
-                root.check(editor?.text === "x\ny", "multiline note survives immediate close/reopen");
-                fixture.exec(["sh", "-c", 'test "$(stat -c %a "$1")" = 600 && mv -- "$1" "$1.bak" && mkdir -- "$1"', "test", page.notePath]);
+                root.check(!page.editing && page.notes.length === 2, "immediate reopen begins with both notes on the list");
+                keys.mouseClick(page, 40, 30, Qt.LeftButton, Qt.NoModifier, 0);
+                root.check(page.editing && editor.text === clipboard.text, "clicking the first note opens it");
+                root.key(Qt.Key_Escape);
+                root.key(Qt.Key_Down);
+                root.key(Qt.Key_Up);
+                root.key(Qt.Key_Down);
+                root.key(Qt.Key_Return);
+                root.check(page.notes[page.editIndex].id === root.firstId && editor.text === "x\ny", "selection and stable ID survive reopen");
+                fixture.exec(["sh", "-ec", 'test "$(stat -c %a "$1")" = 600; mv -- "$1" "$1.bak"; mkdir -- "$1"', "test", page.notePath]);
                 break;
             case 2:
-                keys.keyClick(Qt.Key_Z, Qt.NoModifier, 0);
+                root.key(Qt.Key_Z);
                 root.check(page.dirty && page.problem && editor.text === "x\nyz", "failed save marks the draft unsaved");
                 loader.visible = false;
                 loader.visible = true;
-                root.check(editor.text === "x\nyz", "hiding a failed draft does not discard it");
-                loader.active = false;
-                loader.active = true;
+                root.key(Qt.Key_Down);
+                root.key(Qt.Key_Return);
+                root.check(page.editing && editor.text === "x\nyz", "hidden failed draft can be reopened from the list");
+                root.reload();
                 break;
             case 3:
                 if (!page.problem) return;
-                root.check(!page.ready && editor.readOnly, "unreadable target is never treated as an empty editable note");
-                keys.keyClick(Qt.Key_W, Qt.NoModifier, 0);
-                fixture.exec(["sh", "-c", 'rmdir -- "$1" && mv -- "$1.bak" "$1"', "test", page.notePath]);
+                root.check(!page.ready && editor.readOnly, "unreadable store is never treated as empty");
+                root.key(Qt.Key_W);
+                fixture.exec(["sh", "-ec", 'rmdir -- "$1"; mv -- "$1.bak" "$1"', "test", page.notePath]);
                 break;
             case 4:
-                loader.visible = false;
-                loader.visible = true;
+                root.reload();
                 break;
             case 5:
                 if (!page.ready) return;
-                root.check(editor?.text === "x\ny", "retry loads the original note");
+                root.check(page.notes.length === 2 && page.notes[1].text === "x\ny", "failed write leaves the original store intact");
+                fixture.exec(["sh", "-ec", 'mv -- "$1" "$1.bak"; printf "legacy\\ntext\\n" > "$2/palette-notes.txt"', "test", page.notePath, page.stateDir]);
+                break;
+            case 6:
+                root.reload();
+                break;
+            case 7:
+                if (!page.ready) return;
+                root.check(page.notes.length === 1 && page.notes[0].text === "legacy\ntext\n", "legacy note is imported exactly");
+                root.key(Qt.Key_Return);
+                root.key(Qt.Key_Z);
+                root.key(Qt.Key_Escape);
+                root.reload();
+                break;
+            case 8:
+                if (!page.ready) return;
+                root.check(page.notes.length === 1 && page.notes[0].text === "legacy\ntext\nz", "legacy note is not imported twice");
+                fixture.exec(["sh", "-ec", 'printf "legacy\\ntext\\n" | cmp - "$2/palette-notes.txt"; printf "{broken" > "$1"', "test", page.notePath, page.stateDir]);
+                break;
+            case 9:
+                root.reload();
+                break;
+            case 10:
+                if (!page.problem) return;
+                root.check(!page.ready && editor.readOnly, "malformed JSON cannot be overwritten by typing");
+                root.key(Qt.Key_A);
+                fixture.exec(["sh", "-ec", 'printf "{broken" | cmp - "$1"', "test", page.notePath]);
+                break;
+            case 11:
                 if (!root.failed) console.log("PASS: local notes, focus, immediate reopen and I/O errors");
                 Qt.quit();
                 break;
