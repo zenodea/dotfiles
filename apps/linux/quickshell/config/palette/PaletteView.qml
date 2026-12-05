@@ -57,6 +57,7 @@ Rectangle {
 
     signal dismissed
     signal activated(var entry, var action)
+    signal workspaceFocusRequested(string command)
 
     function reset(): void {
         acting = false;
@@ -455,7 +456,7 @@ Rectangle {
                 id: workspaceApp
                 WorkspacePage {
                     query: root.model.query
-                    onActivated: root.dismissed()
+                    onFocusRequested: command => root.workspaceFocusRequested(command)
                 }
             }
             Component {

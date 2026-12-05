@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Wayland
 import qs.style
 import qs.widgets
 
@@ -13,9 +12,9 @@ Item {
     property string query: ""
     property var workspaces: Hyprland.workspaces.values
     property var desktopEntries: DesktopEntries
-    readonly property string hint: selected?.windows.length && !selected.windows[column]?.handle?.wayland
+    readonly property string hint: selected?.windows.length && !selected.windows[column]?.address
         ? "Window unavailable  ·  ↑↓ Workspace  ·  ←→ Window" : "↑↓ Workspace  ·  ←→ Window  ·  Enter to focus  ·  Type to filter"
-    signal activated()
+    signal focusRequested(string command)
 
     readonly property var rows: {
         const q = query.trim().toLowerCase();
@@ -34,8 +33,10 @@ Item {
                 const entry = (appId && desktopEntries.heuristicLookup(appId)) || (klass && desktopEntries.heuristicLookup(klass));
                 const app = entry?.name || appId || klass || ipc?.initialClass || "Window";
                 const title = t.wayland?.title || t.title || "";
-                if (whole || [app, appId, klass, ipc?.initialClass, title].some(s => s && s.toLowerCase().includes(q)))
-                    windows.push({ handle: t, app, title });
+                if (whole || [app, appId, klass, ipc?.initialClass, title].some(s => s && s.toLowerCase().includes(q))) {
+                    const hex = /^(?:0x)?([0-9a-f]+)$/i.exec(t.address || "");
+                    windows.push({ address: hex && !/^0+$/.test(hex[1]) ? "0x" + hex[1] : "", app, title });
+                }
             }
             if (whole || windows.length)
                 out.push({ workspace: ws, name, windows });
@@ -66,16 +67,16 @@ Item {
         return true;
     }
 
-    function accept(): bool {
-        if (!selected?.workspace) return false;
-        if (selected.windows.length) {
-            const target = selected.windows[column]?.handle?.wayland;
-            if (!target) return false;
-            target.activate();
+    function accept(group = selected, index = column): bool {
+        if (!group?.workspace) return false;
+        if (group.windows.length) {
+            const address = group.windows[index]?.address;
+            if (!address) return false;
+            focusRequested(`hl.dsp.focus({ window = "address:${address}" })`);
         } else {
-            selected.workspace.activate();
+            if (!Number.isInteger(group.workspace.id)) return false;
+            focusRequested(`hl.dsp.focus({ workspace = ${group.workspace.id} })`);
         }
-        activated();
         return true;
     }
 
@@ -125,10 +126,7 @@ Item {
             MouseArea {
                 width: strip.count ? strip.x : band.width
                 height: band.height
-                onClicked: {
-                    const ws = band.group?.workspace;
-                    if (ws) { ws.activate(); root.activated(); }
-                }
+                onClicked: root.accept(band.group, band.selected ? root.column : 0)
             }
 
             ListView {
@@ -169,11 +167,7 @@ Item {
                     }
                     MouseArea {
                         anchors.fill: parent
-                        onClicked: {
-                            root.row = band.index;
-                            root.column = tile.index;
-                            root.accept();
-                        }
+                        onClicked: root.accept(band.group, tile.index)
                     }
                 }
             }

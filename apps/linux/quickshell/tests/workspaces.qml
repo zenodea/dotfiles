@@ -7,14 +7,14 @@ ShellRoot {
     id: root
 
     property var calls: []
-    property int dismissals: 0
+    property int nextAddress: 0
+    function focusCommand(window) { return `hl.dsp.focus({ window = "address:0x${window.address}" })`; }
     function check(ok, message) { if (!ok) throw new Error(message); }
     function window(appId, klass, title) {
-        return { title, lastIpcObject: { class: klass },
-            wayland: { appId, activate: () => root.calls.push(title) } };
+        return { title, address: (++nextAddress).toString(16), lastIpcObject: { class: klass }, wayland: { appId } };
     }
     function workspace(id, name, windows) {
-        return { id, name, toplevels: { values: windows }, activate: () => root.calls.push(name) };
+        return { id, name, toplevels: { values: windows } };
     }
     function finish(error) {
         if (error) console.error("FAIL:", error.message);
@@ -41,7 +41,7 @@ ShellRoot {
             desktopEntries: QtObject {
                 function heuristicLookup(id) { return id === "org.example.Editor" ? { name: "Studio" } : null; }
             }
-            onActivated: root.dismissals++
+            onFocusRequested: command => root.calls.push(command)
         }
 
         Timer {
@@ -65,15 +65,15 @@ ShellRoot {
                     root.check(page.selected.name === "Play" && !page.horizontal(1), "Search bare workspace number including empty workspaces");
                     page.query = "wEb";
                     page.horizontal(1);
-                    root.check(page.selected.name === "Web" && page.column === 1 && !root.calls.length && !root.dismissals, "Browsing is passive");
-                    root.check(page.accept() && root.calls.join() === "Project B" && root.dismissals === 1, "Activate the selected window");
+                    root.check(page.selected.name === "Web" && page.column === 1 && !root.calls.length, "Browsing is passive");
+                    root.check(page.accept() && root.calls.length === 1 && root.calls[0] === root.focusCommand(second.toplevels.values[1]), "Activate the selected window");
                     page.query = "play";
-                    root.check(page.accept() && root.calls.join() === "Project B,Play" && root.dismissals === 2, "Switch to empty workspace");
+                    root.check(page.accept() && root.calls.length === 2 && root.calls[1] === "hl.dsp.focus({ workspace = 3 })", "Switch to empty workspace");
                     page.query = "No such window";
-                    root.check(!page.accept() && !page.rows.length && root.dismissals === 2, "No matches do not dismiss");
+                    root.check(!page.accept() && !page.rows.length && root.calls.length === 2, "No matches do not dismiss");
                     page.workspaces = [root.workspace(5, "Editing", [transient])];
                     page.query = "draft";
-                    root.check(page.rows.length === 1 && !page.accept() && root.dismissals === 2, "No focus handle must not dismiss");
+                    root.check(page.rows.length === 1 && !page.accept() && root.calls.length === 2, "No window address must not dismiss");
                     transient.title = "Published";
                     root.check(!page.rows.length, "Live title changes update the filter");
                     page.query = "";
@@ -93,9 +93,14 @@ ShellRoot {
                 try {
                     // The final window must be visible and clickable after keyboard navigation.
                     mouse.mouseClick(page, page.width - 30, page.height - 25, Qt.LeftButton, Qt.NoModifier, 0);
-                    root.check(root.calls[2] === "window 14:7" && root.dismissals === 3, "Keyboard selection scrolls both axes into view");
+                    const windows = page.workspaces[14].toplevels.values;
+                    root.check(root.calls[2] === root.focusCommand(windows[7]), "Keyboard selection scrolls both axes into view");
+                    mouse.mouseClick(page, 180, page.height - 25, Qt.LeftButton, Qt.NoModifier, 0);
+                    root.check(root.calls[3] === root.focusCommand(windows[6]), "Click focuses the exact tile even when another is selected");
+                    mouse.mouseClick(page, 40, page.height - 25, Qt.LeftButton, Qt.NoModifier, 0);
+                    root.check(root.calls[4] === root.focusCommand(windows[7]), "Clicking the workspace heading focuses its selected window");
                     page.workspaces = [];
-                    root.check(!page.accept() && root.dismissals === 3, "Removed window cannot be activated");
+                    root.check(!page.accept() && root.calls.length === 5, "Removed window cannot be activated");
                     root.finish();
                 } catch (e) { root.finish(e); }
             }

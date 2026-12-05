@@ -106,7 +106,8 @@ installed and themed, and the `rofi-dotfiles` and `rofi-power` scripts in
   app volume. `Battery` offers power profiles and charge limits on supported
   hardware. Each selector is one vertical stop; browse across with `Ctrl H/L`.
   `Workspaces` groups open windows by workspace; type a program name or window
-  title to filter, then press Enter to focus it.
+  title to filter, then press Enter or click a window to focus it. Individual
+  windows aren’t repeated in Home search.
   Opening settings does not change device state. `Bluetooth` → `Pair new device…`
   shows discovery, pairing progress and confirmations in the palette. Bluetooth
   PINs and Wi-Fi passwords use masked fields, not search. `Notes` opens a list:

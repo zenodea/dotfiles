@@ -14,6 +14,7 @@ ShellRoot {
     property int at: -1
     property int failed: 0
     property int waits: 0
+    property string focusCommand: ""
 
     TestEvent { id: keys }
 
@@ -193,20 +194,19 @@ ShellRoot {
             keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
             check(!view.pageItem && !search.scope && view.input.activeFocus && !view.input.text && Panels.palette, "Escape from Normal exits Notes to empty Home");
             view.input.text = "Workspaces";
-            check(first().opens?.workspaces, "Home offers the Workspaces page");
+            check(first().opens?.workspaces && !search.providers.some(p => p.id === "windows"), "Home offers Workspaces instead of individual Window entries");
             if (first().opens?.workspaces) view.accept();
         },
         () => {
             check(view.workspacePage && view.pageItem && !Monitor.palettePage && !Panels.anyOpen, "Workspaces opens in Zen without a drawer or system sampling");
             if (view.workspacePage) {
-                let focused = "";
-                const window = title => ({title, wayland: {appId: "org.test.FixtureEditor", activate: () => focused = title}});
-                view.pageItem.workspaces = [{id: 2, name: "2", toplevels: {values: [window("first"), window("second")]}}];
+                const window = address => ({address, title: "same title", lastIpcObject: {class: "org.test.FixtureEditor"}, wayland: null});
+                view.pageItem.workspaces = [{id: 2, name: "2", toplevels: {values: [window("aa"), window("bb")]}}];
                 view.input.text = "fixtureeditor";
                 keys.keyClick(Qt.Key_L, Qt.ControlModifier, 0);
-                check(view.pageItem.selected?.windows.length === 2 && view.pageItem.column === 1 && !focused && Panels.palette, "program search and horizontal selection leave focus unchanged");
+                check(view.pageItem.selected?.windows.length === 2 && view.pageItem.column === 1 && !root.focusCommand && Panels.palette, "program search and horizontal selection leave focus unchanged");
                 keys.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
-                check(focused === "second" && !Panels.palette, "Enter focuses the selected mock window and dismisses");
+                check(root.focusCommand === 'hl.dsp.focus({ window = "address:0xbb" })' && !Panels.palette, "Enter requests the selected window by address without a Wayland handle");
                 Panels.togglePalette();
                 search.scope = null;
             }
@@ -307,6 +307,7 @@ ShellRoot {
 
             model: search
             onDismissed: Panels.palette = false
+            onWorkspaceFocusRequested: command => { Panels.palette = false; root.focusCommand = command; }
             onActivated: (entry, action) => {
                 if (!action.stay) Panels.palette = false;
                 search.run(entry, action);

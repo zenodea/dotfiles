@@ -52,6 +52,7 @@ Scope {
     PanelWindow {
         id: box
 
+        visible: root.open
         screen: Panels.screen ?? Quickshell.screens[0]
         color: "transparent"
         implicitWidth: view.width
@@ -74,6 +75,11 @@ Scope {
             visible: root.open
             model: search
             onDismissed: Panels.palette = false
+            onWorkspaceFocusRequested: command => {
+                // Unmap the keyboard-grabbing overlay before asking Hyprland to focus the client.
+                Panels.palette = false;
+                Qt.callLater(Hyprland.dispatch, command);
+            }
             onActivated: (entry, action) => {
                 if (!action.stay)
                     Panels.palette = false;

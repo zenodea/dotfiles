@@ -14,7 +14,7 @@ Scope {
     property var scope: null
 
     readonly property int limit: scope ? 200 : 50
-    readonly property var providers: [CalcProvider, AppProvider, WindowProvider, CommandProvider, ControlProvider, MediaProvider, SystemProvider, ScriptProvider, ThemeProvider, FontProvider, WallpaperProvider, SessionProvider, ClipboardProvider, FileProvider, RunProvider, SymbolProvider, WebProvider].filter(p => p.enabled !== false)
+    readonly property var providers: [CalcProvider, AppProvider, CommandProvider, ControlProvider, MediaProvider, SystemProvider, ScriptProvider, ThemeProvider, FontProvider, WallpaperProvider, SessionProvider, ClipboardProvider, FileProvider, RunProvider, SymbolProvider, WebProvider].filter(p => p.enabled !== false)
     readonly property string monitorPage: scope?.monitor ?? ""
     readonly property string settingsPage: scope?.settings ?? ""
     readonly property var gridProvider: scope?.pageCommand && typeof scope.results === "function" ? scope : null
