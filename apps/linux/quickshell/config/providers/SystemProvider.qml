@@ -35,10 +35,10 @@ Singleton {
         const load = value => value >= 0.9 ? Theme.red : value >= 0.7 ? Theme.orange : Theme.accent;
         const group = p => p.name + (p.count > 1 ? `  ×${p.count}` : "");
 
-        const profiles = [[PowerProfile.PowerSaver, "Power saver"], [PowerProfile.Balanced, "Balanced"]];
-        if (PowerProfiles.hasPerformanceProfile) profiles.push([PowerProfile.Performance, "Performance"]);
-        const profileRows = profiles.map(([profile, label]) => ({
-            label, profile, action: "profile", value: profile === PowerProfiles.profile ? "Active power profile" : "Set power profile"
+        const profiles = [[PowerProfile.PowerSaver, "Power saver", "󰾆"], [PowerProfile.Balanced, "Balanced", "󰾅"]];
+        if (PowerProfiles.hasPerformanceProfile) profiles.push([PowerProfile.Performance, "Performance", "󰓅"]);
+        const profileRows = profiles.map(([profile, label, icon]) => ({
+            label, icon, profile, action: "profile", value: profile === PowerProfiles.profile ? "Active power profile" : "Power profile"
         }));
         add("power-profile", "Power profile", "󰾅", profiles.find(p => p[0] === PowerProfiles.profile)?.[1] ?? "Power profiles", "battery performance balanced saver energy", profileRows);
 
