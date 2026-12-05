@@ -18,17 +18,24 @@ Item {
     property var entry: SystemProvider.entries.find(e => e.opens.id === root.page)
     readonly property string needle: query.trim().toLowerCase()
     readonly property var rows: (entry?.readings ?? []).filter(r => !needle || `${r.label} ${r.value}`.toLowerCase().includes(needle))
-    // The profile strip is one visual row, regardless of how many buttons it has.
+    // Each visible strip is one vertical stop and remembers its own horizontal selection.
     readonly property var profiles: rows.filter(r => r.action === "profile")
-    readonly property int extraColumns: Math.max(0, profiles.length - 1)
-    readonly property int rowCount: rows.length - extraColumns
+    readonly property var strips: [profiles, rows.filter(r => r.action === "charge")].filter(options => options.length)
+    readonly property var readings: rows.filter(r => r.action !== "profile" && r.action !== "charge")
+    readonly property int rowCount: strips.length + readings.length
     property int row: 0
-    property int column: 0
-    readonly property int cursor: row === 0 && profiles.length ? Math.min(column, extraColumns) : row + extraColumns
-    readonly property var selected: rows[cursor]
+    property int profileColumn: 0
+    property int chargeColumn: 0
+    readonly property int readingIndex: row - strips.length
+    readonly property var strip: strips[row]
+    readonly property int column: strip ? Math.min(strip.length - 1, strip[0].action === "profile" ? profileColumn : chargeColumn) : -1
+    readonly property var selected: strip ? strip[column] : readings[readingIndex]
     readonly property string hint: {
         if (!rows.length) return "Type to filter readings";
-        if (selected?.action === "profile") return "←→ / Ctrl+H/L  Profile  ·  ↑↓ / Ctrl+J/K  Row  ·  Enter to set profile";
+        if (strip) {
+            const choice = selected.action === "profile" ? "profile" : "charge limit";
+            return `←→ / Ctrl+H/L  Choose  ·  ↑↓ / Ctrl+J/K  Row  ·  ${selected.writable === false ? "Read-only" : `Enter to set ${choice}`}`;
+        }
         return `↑↓ Select  ·  Enter ${selected?.action === "refresh" ? "to refresh" : "to copy"}  ·  Type to filter`;
     }
 
@@ -37,10 +44,14 @@ Item {
             row = Math.max(0, Math.min(rowCount - 1, row + by));
     }
 
+    function selectColumn(index: int): void {
+        if (strip[0].action === "profile") profileColumn = index;
+        else chargeColumn = index;
+    }
+
     function horizontal(by: int): bool {
-        if (selected?.action !== "profile")
-            return false;
-        column = Math.max(0, Math.min(profiles.length - 1, cursor + by));
+        if (!strip) return false;
+        selectColumn(Math.max(0, Math.min(strip.length - 1, column + by)));
         return true;
     }
 
@@ -50,6 +61,8 @@ Item {
         if (selected.action === "profile") {
             if (selected.profile !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
                 PowerProfiles.profile = selected.profile;
+        } else if (selected.action === "charge") {
+            if (selected.writable) Charge.set(selected.limit);
         } else if (selected.action === "refresh") {
             Updates.refresh();
         } else {
@@ -60,7 +73,8 @@ Item {
 
     function resetPosition(): void {
         row = 0;
-        column = 0;
+        profileColumn = 0;
+        chargeColumn = 0;
         list.positionViewAtBeginning();
     }
 
@@ -129,20 +143,29 @@ Item {
         }
     }
 
-    PowerProfileSelector {
-        id: selector
+    Column {
+        id: selectors
 
         anchors.left: summary.left
         anchors.right: summary.right
         anchors.top: summary.bottom
         anchors.topMargin: 12
-        visible: profiles.length > 0
-        profiles: root.profiles
-        cursor: root.cursor
-        onPicked: index => {
-            root.row = 0;
-            root.column = index;
-            root.accept();
+        spacing: Metrics.gap
+        Repeater {
+            model: root.strips.length
+            PresetSelector {
+                id: selector
+                required property int index
+                width: selectors.width
+                options: root.strips[index] ?? []
+                title: options[0]?.title ?? "POWER PROFILE"
+                cursor: root.row === index ? root.column : -1
+                onPicked: choice => {
+                    root.row = selector.index;
+                    root.selectColumn(choice);
+                    root.accept();
+                }
+            }
         }
     }
 
@@ -150,13 +173,13 @@ Item {
         id: list
 
         anchors.fill: parent
-        anchors.topMargin: selector.visible ? selector.y + selector.height + 8 : summary.height + 5
+        anchors.topMargin: root.strips.length ? selectors.y + selectors.height + 8 : summary.height + 5
         clip: true
-        model: root.rows.length - root.profiles.length
-        currentIndex: count ? Math.max(0, root.cursor - root.profiles.length) : -1
+        model: root.readings.length
+        currentIndex: count ? Math.max(0, root.readingIndex) : -1
         boundsBehavior: Flickable.StopAtBounds
         keyNavigationEnabled: false
-        highlight: Marker { visible: root.cursor >= root.profiles.length }
+        highlight: Marker { visible: root.readingIndex >= 0 }
         highlightMoveDuration: 60
         highlightMoveVelocity: -1
         highlightResizeDuration: 0
@@ -167,8 +190,7 @@ Item {
             id: reading
 
             required property int index
-            readonly property int rowIndex: root.profiles.length + index
-            readonly property var dataRow: root.rows[rowIndex] ?? ({})
+            readonly property var dataRow: root.readings[index] ?? ({})
 
             width: list.width
             height: 38
@@ -182,7 +204,7 @@ Item {
                 text: reading.dataRow.label ?? ""
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
-                color: root.cursor === reading.rowIndex ? Theme.fgBright : Theme.fg
+                color: root.readingIndex === reading.index ? Theme.fgBright : Theme.fg
             }
 
             Label {
@@ -209,7 +231,7 @@ Item {
 
             TapHandler {
                 onTapped: {
-                    root.row = reading.rowIndex - root.extraColumns;
+                    root.row = root.strips.length + reading.index;
                     root.accept();
                 }
             }

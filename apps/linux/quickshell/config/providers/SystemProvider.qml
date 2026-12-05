@@ -38,7 +38,8 @@ Singleton {
         const profiles = [[PowerProfile.PowerSaver, "Power saver", "󰾆"], [PowerProfile.Balanced, "Balanced", "󰾅"]];
         if (PowerProfiles.hasPerformanceProfile) profiles.push([PowerProfile.Performance, "Performance", "󰓅"]);
         const profileRows = profiles.map(([profile, label, icon]) => ({
-            label, icon, profile, action: "profile", value: profile === PowerProfiles.profile ? "Active power profile" : "Power profile"
+            label, icon, profile, action: "profile", active: profile === PowerProfiles.profile,
+            value: profile === PowerProfiles.profile ? "Active power profile" : "Power profile"
         }));
         add("power-profile", "Power profile", "󰾅", profiles.find(p => p[0] === PowerProfiles.profile)?.[1] ?? "Power profiles", "battery performance balanced saver energy", profileRows);
 
@@ -50,7 +51,7 @@ Singleton {
             const status = full ? "Full" : charging ? "Charging" : Monitor.power.ac ? "Plugged in" : "On battery";
             const left = duration(charging ? battery.timeToFull : battery.timeToEmpty);
             const parts = [share(level), status];
-            const rows = profileRows.slice();
+            const rows = [...profileRows, ...chargeRows(Charge)];
             if (left && !full)
                 parts.push(charging ? `${left} until full` : `${left} left`);
             if (Math.abs(battery.changeRate ?? 0) > 0.05)
@@ -59,8 +60,6 @@ Singleton {
                 rows.push(row("Charge", `${battery.energy.toFixed(1)} of ${battery.energyCapacity.toFixed(1)} Wh`));
             if (battery.healthSupported && battery.healthPercentage > 0)
                 rows.push(row("Health", `${Math.round(battery.healthPercentage)}%`, battery.healthPercentage / 100));
-            if (Charge.supported)
-                rows.push(row("Charge limit", `${Charge.limit}%`));
             add("battery", "Battery", charging || full ? "\u{f0084}" : "\u{f0079}", parts.join(" · "), "power charge", rows, level, level <= 0.1 ? Theme.red : level <= 0.2 ? Theme.yellow : Theme.green);
         }
 
@@ -131,6 +130,15 @@ Singleton {
         updates.push({ label: "Refresh updates", value: "Check cache", action: "refresh" });
         add("updates", "Updates", "\u{f06b0}", Updates.summary || "No update count available", "packages pacman aur upgrade", updates);
         return found;
+    }
+
+    function chargeRows(charge): var {
+        if (!charge.supported) return [{label: "Charge limit", value: "Unavailable on this system"}];
+        return charge.presets.map(limit => ({
+            action: "charge", limit, label: limit === 100 ? "Full" : `${limit}%`, icon: "󰂄",
+            value: `Charge limit ${limit}%`, active: limit === charge.limit, writable: charge.writable,
+            title: `CHARGE LIMIT  ·  ${charge.limit}%${charge.writable ? "" : "  ·  READ-ONLY"}`
+        }));
     }
 
     function duration(seconds: real): string {
