@@ -8,11 +8,13 @@ import qs.widgets
 Column {
     id: root
 
+    property var matches: label => true
     visible: Vpn.available
     spacing: 2
 
     Toggle {
         width: parent.width
+        visible: root.matches("Mullvad VPN " + Vpn.location)
         enabled: Vpn.state !== "down"
         icon: Vpn.connected ? "󰦝" : "󰦞"
         label: Vpn.state === "down" ? "Mullvad (daemon down)" : "Mullvad"
@@ -29,6 +31,7 @@ Column {
             required property var modelData
 
             width: root.width
+            visible: root.matches(modelData.label + " " + modelData.code)
             icon: "󰍎"
             label: modelData.label
             detail: active ? "Connected" : ""

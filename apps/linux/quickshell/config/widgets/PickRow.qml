@@ -62,6 +62,7 @@ Rectangle {
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         text: root.label
+        textFormat: Text.PlainText
         color: root.active ? Theme.accent : Theme.fg
         elide: Text.ElideRight
     }

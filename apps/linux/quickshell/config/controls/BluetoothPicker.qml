@@ -9,6 +9,7 @@ import qs.widgets
 Column {
     id: root
 
+    property var matches: label => true
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
     readonly property bool powered: adapter?.enabled ?? false
     readonly property var devices: Bluetooth.devices.values.filter(d => d.paired || d.connected).sort((a, b) => b.connected - a.connected)
@@ -18,6 +19,7 @@ Column {
 
     Toggle {
         width: parent.width
+        visible: root.matches("Bluetooth radio")
         icon: root.powered ? "󰂯" : "󰂲"
         label: "Bluetooth"
         checked: root.powered
@@ -37,6 +39,8 @@ Column {
             readonly property bool busy: modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting
 
             width: root.width
+            visible: root.matches(modelData.name)
+            enabled: !busy
             icon: modelData.connected ? "󰂱" : "󰂯"
             label: modelData.name
             detail: busy ? "…" : !modelData.connected ? "" : modelData.batteryAvailable ? `${Math.round(modelData.battery * 100)}%` : "Connected"
@@ -47,7 +51,7 @@ Column {
 
     PickRow {
         width: parent.width
-        visible: root.powered
+        visible: root.powered && root.matches(label)
         icon: "󰂰"
         label: "Pair new device…"
         onClicked: {

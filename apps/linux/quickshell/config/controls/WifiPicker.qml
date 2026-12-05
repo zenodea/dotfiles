@@ -11,9 +11,16 @@ Column {
     id: root
 
     required property bool scanning
+    property bool embedded: false
+    property var matches: label => true
+    signal requestSearchFocus
+    signal editorOpened(Item field)
 
     readonly property var device: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
-    readonly property var networks: [...(device?.networks?.values ?? [])].filter(n => n.name !== "").sort((a, b) => (b.connected - a.connected) || (b.signalStrength - a.signalStrength)).slice(0, 8)
+    readonly property var networks: {
+        const sorted = [...(device?.networks?.values ?? [])].filter(n => n.name !== "").sort((a, b) => (b.connected - a.connected) || (b.signalStrength - a.signalStrength));
+        return embedded ? sorted : sorted.slice(0, 8);
+    }
 
     property string asking: ""
     property string error: ""
@@ -61,8 +68,15 @@ Column {
     }
 
     onAskingChanged: {
-        if (asking !== "")
+        if (asking !== "" && !embedded)
             Panels.controlsByHover = false;
+    }
+
+    function restoreFocus(): void {
+        if (embedded)
+            requestSearchFocus();
+        else
+            Nav.refocus();
     }
 
     Connections {
@@ -84,12 +98,14 @@ Column {
     Binding {
         target: root.device
         property: "scannerEnabled"
-        value: root.scanning && Networking.wifiEnabled
-        when: !!root.device
+        value: true
+        when: !!root.device && root.scanning && Networking.wifiEnabled
     }
 
     Toggle {
         width: parent.width
+        visible: (!root.embedded || !!root.device) && root.matches("Wi-Fi wireless radio")
+        enabled: !!root.device
         icon: Networking.wifiEnabled ? "󰖩" : "󰖪"
         label: "Wi-Fi"
         checked: Networking.wifiEnabled
@@ -113,11 +129,12 @@ Column {
                     return;
                 const psk = password.text;
                 password.text = "";
-                Nav.refocus();
+                root.restoreFocus();
                 root.join(modelData, psk);
             }
 
             width: root.width
+            visible: asking || root.matches(modelData.name)
 
             PickRow {
                 width: parent.width
@@ -149,12 +166,14 @@ Column {
                     focus: entry.asking
                     onVisibleChanged: {
                         text = "";
-                        if (visible)
+                        if (visible) {
                             forceActiveFocus();
+                            root.editorOpened(password);
+                        }
                     }
                     Keys.onEscapePressed: {
                         root.asking = "";
-                        Nav.refocus();
+                        root.restoreFocus();
                     }
                     onAccepted: entry.submit()
 
