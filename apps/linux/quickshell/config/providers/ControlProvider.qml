@@ -18,25 +18,20 @@ Singleton {
     }
 
     function wifiPreview(devices, enabled): string {
-        const radios = devices.filter(d => d.type === DeviceType.Wifi);
-        if (!radios.length) return "";
-        if (!enabled) return "Radio off";
-        const active = radios.find(d => d.connected);
-        if (!active) return "Radio on";
-        const ssid = active.networks.values.find(n => n.connected)?.name;
-        return ssid?.replace(/\s+/g, " ").trim() || "Connected";
+        const active = enabled && devices.find(d => d.type === DeviceType.Wifi && d.connected);
+        const ssid = active ? active.networks.values.find(n => n.connected)?.name : "";
+        return ssid?.replace(/\s+/g, " ").trim() || "";
     }
 
     function bluetoothStatus(adapter): var {
-        if (!adapter) return { preview: "" };
-        if (!adapter.enabled) return { preview: "Radio off" };
+        if (!adapter?.enabled) return { preview: "" };
         const connected = adapter.devices.values.filter(d => d.connected);
+        const nameOf = device => device.name?.replace(/\s+/g, " ").trim() || "";
         const low = connected.filter(d => d.batteryAvailable && Number.isFinite(d.battery) && d.battery >= 0 && d.battery < 0.15).sort((a, b) => a.battery - b.battery)[0];
         if (low) {
-            const name = low.name?.replace(/\s+/g, " ").trim() || "Device";
-            return { preview: `${name} · ${Math.round(low.battery * 100)}% battery`, attention: 25 };
+            return { preview: [nameOf(low), `${Math.round(low.battery * 100)}%`].filter(Boolean).join(" "), attention: 25 };
         }
-        return { preview: connected.length ? `${connected.length} connected` : "Radio on" };
+        return { preview: connected.map(nameOf).filter(Boolean).join(", ") };
     }
 
     function audioPreview(node): string {
@@ -53,7 +48,7 @@ Singleton {
             opens: { settings: id, label: title, pageCommand: title, hint }
         });
         const bt = bluetoothStatus(adapter);
-        const vpnPreview = ({ connected: vpn.city || "Connected", connecting: "Connecting…", down: "Daemon down", disconnected: "Disconnected" })[vpn.state] ?? "";
+        const vpnPreview = vpn.state === "connected" ? vpn.city || "" : vpn.state === "down" ? "Daemon down" : "";
         return [
             page("wifi", "Wi-Fi", "\u{f05a9}", "Wireless networks and radio", "wifi wlan wireless network internet ssid", "Filter networks…", wifiPreview(devices, wifiEnabled)),
             page("bluetooth", "Bluetooth", "\u{f00af}", "Radio and paired devices", "bt headphones wireless pairing devices", "Filter devices…", bt.preview, bt.attention),

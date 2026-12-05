@@ -81,10 +81,11 @@ Scope {
                 index,
                 positions,
                 pinned: pinned >= 0,
+                attention: !q && !scope ? found.attention ?? 0 : 0,
                 score: pinned >= 0 ? 1000 - pinned : score + boost(found.key, now)
             });
         }
-        scored.sort((a, b) => b.score - a.score || a.index - b.index);
+        scored.sort((a, b) => b.attention - a.attention || b.score - a.score || a.index - b.index);
         const ranked = scored.slice(0, limit).map(s => Object.assign({
                 positions: s.positions
             }, s.found, s.pinned ? {
@@ -115,6 +116,8 @@ Scope {
             key: `${provider.id}:${item.name}`,
             title: item.title ?? item.label ?? item.name,
             sub: item.sub ?? "",
+            preview: item.preview ?? "",
+            attention: item.attention ?? 0,
             tag: item.opens ? "Page ›" : item.tag ?? provider.tag,
             words: item.keywords ?? "",
             mark: item.mark ?? "",

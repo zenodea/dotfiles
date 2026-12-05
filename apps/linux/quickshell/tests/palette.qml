@@ -126,7 +126,8 @@ ShellRoot {
             search.run(zen, search.pinAction(zen));
         },
         () => {
-            check(first().key === "commands:Zen mode" && first().tag === "Pinned", "a pinned entry leads the empty list");
+            const pinned = search.results.find(e => !e.attention);
+            check(pinned?.key === "commands:Zen mode" && pinned.tag === "Pinned", "pins lead ordinary suggestions after any live warnings");
             const zen = search.candidates.find(c => c.key === "commands:Zen mode");
             search.run(zen, search.pinAction(zen));
             check(search.pins.length === 0, "unpinning clears the pin");
@@ -166,13 +167,14 @@ ShellRoot {
         () => {
             check(!CalcProvider.enabled || (first().card && first().title === "42"), `calculator answers inline, got ${first().title}`);
             // A very long description must elide in its own colour, not the highlighted title's.
-            search.scope = {id: "fixture", label: "Fixture", tag: "Test", glyph: "!", results: () => [{name: "Fixture title", sub: "Long description ".repeat(80)}]};
+            search.scope = {id: "fixture", label: "Fixture", tag: "Test", glyph: "!", results: () => [{name: "Fixture title", preview: "<b>A&B</b>", sub: "Long description ".repeat(80)}]};
             view.input.text = "fix";
         },
         () => {
             const row = view.resultView.currentItem;
             const title = row?.children.find(c => c.visible && c.textFormat === Text.StyledText);
             const desc = row?.children.find(c => c.visible && c.text === first().sub);
+            check(title?.text.endsWith(" (&lt;b&gt;A&amp;B&lt;/b&gt;)"), "device names in the title suffix are escaped, not markup");
             check(!!title && title.text.includes("<font") && !!desc && desc.truncated && desc.color.toString() === Theme.muted.toString() && desc.textFormat === Text.PlainText, "a truncated result keeps a muted ellipsis and separate match highlighting");
             search.scope = null;
             view.input.text = "Notes";

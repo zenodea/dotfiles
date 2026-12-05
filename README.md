@@ -97,7 +97,10 @@ installed and themed, and the `rofi-dotfiles` and `rofi-power` scripts in
   fullscreen windows.
 - **Command palette** (`Super Space`): works in Zen mode. `Theme`, `Wallpaper`
   and `Font` open vertically scrolling preview grids in the original catalog
-  order. Each system entry opens a monitor page (e.g. `CPU`, `Processes`,
+  order. A result can show a reading or connected device right next to its name:
+  `Battery (14%)`, `CPU (96%)`, `Bluetooth (Headphones)`. Empty Home brings up
+  pages that need attention, like low battery or a nearly full disk. Typing a
+  search keeps the usual ranking. Each system entry opens a monitor page (e.g. `CPU`, `Processes`,
   `Memory`, `Disk`, `Network`). `Wi-Fi`, `Bluetooth` and `VPN` open connection
   settings. `Input` handles microphones; `Output` handles playback devices and
   app volume. `Battery` offers power profiles and charge limits on supported

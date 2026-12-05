@@ -22,6 +22,8 @@ SH
 # Isolate the persistent mode marker and compositor connection from the live session.
 mkdir -m 700 "$fixture/runtime"
 export QT_QPA_PLATFORM=offscreen
+# Read the default audio nodes; no fixture invokes device or volume setters.
+export PIPEWIRE_RUNTIME_DIR="/run/user/$(id -u)"
 export XDG_RUNTIME_DIR="$fixture/runtime"
 export HYPRLAND_INSTANCE_SIGNATURE=quickshell-tests-no-compositor
 export WAYLAND_DISPLAY="$fixture/runtime/no-display"
@@ -50,7 +52,7 @@ mkdir -p "$fixture/state/dotfiles" "$fixture/bin"
 printf 'kanagawa-light\n' >"$fixture/.current-theme"
 printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$@" >> "$XDG_STATE_HOME/theme-calls"' >"$fixture/bin/dotfiles"
 chmod +x "$fixture/bin/dotfiles"
-XDG_STATE_HOME="$fixture/state" PIPEWIRE_RUNTIME_DIR="/run/user/$(id -u)" run_test 'PASS: palette search, scopes, toggles, pins, and command output'
+XDG_STATE_HOME="$fixture/state" run_test 'PASS: palette search, scopes, toggles, pins, and command output'
 diff -u <(printf '%s\n' --theme ayu-light) "$fixture/state/theme-calls"
 
 cp -- "$here/notes.qml" "$fixture/shell.qml"
@@ -72,6 +74,14 @@ test ! -e "$XDG_CACHE_HOME/charge-calls"
 cp -- "$here/charge-limits.qml" "$fixture/shell.qml"
 run_test 'PASS: battery profile and charge-limit strips'
 diff -u <(printf '90\n') "$XDG_CACHE_HOME/charge-calls"
+
+cp -- "$here/control-previews.qml" "$fixture/shell.qml"
+run_test 'PASS: passive device previews and attention'
+
+# Drive context transitions deterministically without competing with samples from this host.
+printf 'import sys\nfor line in sys.stdin: pass\n' >"$fixture/scripts/monitor.py"
+cp -- "$here/context.qml" "$fixture/shell.qml"
+run_test 'PASS: live result previews, contextual ranking and stable keyboard selection'
 
 # Test the actual BlueZ protocol on a private bus, and its launcher UI with a fake device.
 "$here/pair-bluetooth.py"

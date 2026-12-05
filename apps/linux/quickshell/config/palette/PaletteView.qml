@@ -53,6 +53,7 @@ Rectangle {
     readonly property var actions: current ? model.actions(current) : []
     readonly property var runner: model.scope?.showing ? model.scope : null
     property bool acting: false
+    property string homeSelection: ""
 
     signal dismissed
     signal activated(var entry, var action)
@@ -64,6 +65,7 @@ Rectangle {
     }
 
     function selectFirst(): void {
+        homeSelection = "";
         resultView.currentIndex = results.findIndex(e => e.item?.kind !== "blank");
         resultView.positionViewAtBeginning();
     }
@@ -101,8 +103,10 @@ Rectangle {
             return;
         }
         const view = acting ? menu : list;
-        if (view.count)
+        if (view.count) {
             view.currentIndex = Math.max(0, Math.min(view.count - 1, view.currentIndex + by));
+            if (view === list && !model.scope && !model.query.trim()) homeSelection = current?.key ?? "";
+        }
     }
 
     function accept(): void {
@@ -127,6 +131,12 @@ Rectangle {
             slots.append({
                 slot: slots.count
             });
+        // A new urgent result must not change what Enter opens after the user has moved.
+        if (homeSelection && !model.scope && !model.query.trim()) {
+            const index = results.findIndex(r => r.key === homeSelection);
+            if (index >= 0) list.currentIndex = index;
+            else { homeSelection = ""; acting = false; }
+        }
         if (list.currentIndex >= wanted || (list.currentIndex < 0 && wanted))
             list.currentIndex = wanted ? 0 : -1;
     }
@@ -139,7 +149,10 @@ Rectangle {
     border.color: line
 
     onResultsChanged: sync()
-    onActingChanged: menu.currentIndex = 0
+    onActingChanged: {
+        menu.currentIndex = 0;
+        if (acting && !model.scope && !model.query.trim()) homeSelection = current?.key ?? "";
+    }
     Component.onCompleted: sync()
 
     Connections {
@@ -622,7 +635,8 @@ Rectangle {
                     width: Math.min(implicitWidth, Math.max(0, (meter.visible ? meter.x : tag.x) - x - 12))
                     anchors.verticalCenter: parent.verticalCenter
                     textFormat: Text.StyledText
-                    text: Fuzzy.marked(row.entry.title, row.entry.positions, Theme.accent)
+                    text: Fuzzy.marked(row.entry.title, row.entry.positions, Theme.accent) + (row.entry.preview ? ` (${Fuzzy.safe(row.entry.preview)})` : "")
+                    maximumLineCount: 1
                     color: row.selected ? Theme.fgBright : Theme.fg
                     font.pixelSize: Metrics.fontSize
                     elide: Text.ElideRight

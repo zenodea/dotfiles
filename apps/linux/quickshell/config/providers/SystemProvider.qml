@@ -14,24 +14,30 @@ Singleton {
     readonly property string tag: "System"
     readonly property bool fleeting: true
     readonly property string glyph: "\u{f04c5}"
-    readonly property var battery: UPower.displayDevice
+    property var battery: UPower.displayDevice
 
     readonly property var entries: {
         const found = [];
-        const page = (name, icon, sub, keywords, hint) => found.push({
-            name, icon, sub, keywords,
+        const share = value => `${Math.round(value * 100)}%`;
+        // Only opted-in pages publish a compact reading. Missing data is not a zero.
+        const stat = (value, attention, suffix = "") => Number.isFinite(value) && value >= 0 && value <= 1
+            ? {preview: share(value) + suffix, attention} : {};
+        const cpu = Monitor.ready ? Monitor.cpu.usage : null;
+        const page = (name, icon, sub, keywords, hint, live = {}) => found.push({
+            name, icon, sub, keywords, preview: live.preview, attention: live.attention,
             opens: { monitor: name.toLowerCase(), label: name, pageCommand: name, hint }
         });
-        page("Processes", "\u{f018d}", "Process activity by CPU or memory", "tasks apps processes cpu memory top", "Filter by process name…");
-        page("CPU", "\u{f0ee0}", "Core load, frequency and temperature", "processor load usage cores frequency system stats", "Filter cores…");
-        page("Network", "\u{f0928}", "Traffic history, interfaces and processes", "wifi ethernet internet speed traffic interfaces system stats", "Filter interfaces or processes…");
+        page("Processes", "\u{f018d}", "Process activity by CPU or memory", "tasks apps processes cpu memory top", "Filter by process name…", {preview: Monitor.ready ? String(Monitor.count) : ""});
+        page("CPU", "\u{f0ee0}", "Core load, frequency and temperature", "processor load usage cores frequency system stats", "Filter cores…", stat(cpu, cpu >= 0.90 ? 50 : 0));
+        page("Network", "\u{f0928}", "Traffic history, interfaces and processes", "wifi ethernet internet speed traffic interfaces system stats", "Filter interfaces or processes…", {
+            preview: Monitor.ready && Monitor.net.iface && (Monitor.net.rx || Monitor.net.tx) ? `↓ ${Monitor.rate(Monitor.net.rx)}  ↑ ${Monitor.rate(Monitor.net.tx)}` : ""
+        });
 
-        const add = (id, name, icon, summary, keywords, readings, meter = -1, tint = Theme.accent) => found.push({
-            name, icon, summary, readings, meter, tint, keywords: `system stats ${keywords}`,
+        const add = (id, name, icon, summary, keywords, readings, meter = -1, tint = Theme.accent, live = {}) => found.push({
+            name, icon, summary, readings, meter, tint, preview: live.preview, attention: live.attention, keywords: `system stats ${keywords}`,
             opens: { monitor: "system-detail", id, label: name, pageCommand: name, hint: "Filter readings…" }
         });
         const row = (label, value, meter = -1, tint = Theme.accent) => ({label, value, meter, tint});
-        const share = value => `${Math.round(value * 100)}%`;
         const load = value => value >= 0.9 ? Theme.red : value >= 0.7 ? Theme.orange : Theme.accent;
         const group = p => p.name + (p.count > 1 ? `  ×${p.count}` : "");
 
@@ -41,7 +47,8 @@ Singleton {
             label, icon, profile, action: "profile", active: profile === PowerProfiles.profile,
             value: profile === PowerProfiles.profile ? "Active power profile" : "Power profile"
         }));
-        add("power-profile", "Power profile", "󰾅", profiles.find(p => p[0] === PowerProfiles.profile)?.[1] ?? "Power profiles", "battery performance balanced saver energy", profileRows);
+        const currentProfile = profiles.find(p => p[0] === PowerProfiles.profile)?.[1] ?? "";
+        add("power-profile", "Power profile", "󰾅", currentProfile || "Power profiles", "battery performance balanced saver energy", profileRows, -1, Theme.accent, {preview: currentProfile});
 
         if (battery?.isLaptopBattery) {
             const raw = battery.percentage ?? 0;
@@ -60,7 +67,8 @@ Singleton {
                 rows.push(row("Charge", `${battery.energy.toFixed(1)} of ${battery.energyCapacity.toFixed(1)} Wh`));
             if (battery.healthSupported && battery.healthPercentage > 0)
                 rows.push(row("Health", `${Math.round(battery.healthPercentage)}%`, battery.healthPercentage / 100));
-            add("battery", "Battery", charging || full ? "\u{f0084}" : "\u{f0079}", parts.join(" · "), "power charge", rows, level, level <= 0.1 ? Theme.red : level <= 0.2 ? Theme.yellow : Theme.green);
+            add("battery", "Battery", charging || full ? "\u{f0084}" : "\u{f0079}", parts.join(" · "), "power charge", rows, level, level <= 0.1 ? Theme.red : level <= 0.2 ? Theme.yellow : Theme.green,
+                stat(battery.isPresent !== false && Number.isFinite(battery.percentage) ? level : null, level < 0.15 ? 90 : 0));
         }
 
         if (Monitor.ready) {
@@ -75,7 +83,8 @@ Singleton {
             ];
             for (const p of Monitor.byMem)
                 ram.push(row(group(p), `${Monitor.size(p.mem)}  ·  ${Math.round(p.cpu)}% CPU`, p.mem / total));
-            add("memory", "Memory", "\u{f035b}", `${Monitor.size(mem.used)} of ${Monitor.size(mem.total)} · swap ${Monitor.size(mem.swapUsed)}`, "ram swap", ram, Monitor.memShare, load(Monitor.memShare));
+            add("memory", "Memory", "\u{f035b}", `${Monitor.size(mem.used)} of ${Monitor.size(mem.total)} · swap ${Monitor.size(mem.swapUsed)}`, "ram swap", ram, Monitor.memShare, load(Monitor.memShare),
+                stat(mem.total > 0 ? Monitor.memShare : null, Monitor.memShare >= 0.90 ? 60 : 0));
 
             Monitor.gpus.forEach((gpu, i) => {
                 const engines = gpu.engines ?? [];
@@ -101,25 +110,29 @@ Singleton {
                     for (const p of Monitor.byGpu)
                         rows.push(row(group(p) + suffix, `${share(p.gpu)}  ·  ${Monitor.size(p.gpuMem)} VRAM`, p.gpu));
                 }
-                add(`gpu-${i}`, Monitor.gpus.length > 1 ? `GPU ${i + 1}` : "GPU", "\u{f08ae}", `${gpu.name} · ${share(busy)} busy`, "graphics vram video", rows, busy, load(busy));
+                add(`gpu-${i}`, Monitor.gpus.length > 1 ? `GPU ${i + 1}` : "GPU", "\u{f08ae}", `${gpu.name} · ${share(busy)} busy`, "graphics vram video", rows, busy, load(busy),
+                    gpu.throttle?.length ? {preview: "Throttled", attention: 40} : stat(engines.length ? busy : null, busy >= 0.95 ? 30 : 0));
             });
 
             const disks = Monitor.disks.map(d => row(d.name, `Read ${Monitor.rate(d.read)} · Write ${Monitor.rate(d.write)}`));
             disks.unshift(row("Root filesystem", `${share(1 - Monitor.disk)} free`, 1 - Monitor.disk));
-            add("disk", "Disk", "\u{f02ca}", `/ · ${share(Monitor.disk)} used`, "storage ssd space drive", disks, Monitor.disk, load(Monitor.disk));
+            add("disk", "Disk", "\u{f02ca}", `/ · ${share(Monitor.disk)} used`, "storage ssd space drive", disks, Monitor.disk, load(Monitor.disk),
+                stat(Monitor.disk, Monitor.disk >= 0.95 ? 70 : 0, " used"));
 
             const hottest = Math.max(0, ...Monitor.temps.map(t => t.value));
             const temps = Monitor.temps.map(t => row(t.name, `${t.value}°C`, t.value / 100, Monitor.heat(t.value)));
-            add("temperatures", "Temperatures", "\u{f050f}", hottest ? `Peak ${hottest}°C` : "No sensor readings", "heat thermal sensors", temps, hottest ? hottest / 100 : -1, Monitor.heat(hottest));
+            add("temperatures", "Temperatures", "\u{f050f}", hottest ? `Peak ${hottest}°C` : "No sensor readings", "heat thermal sensors", temps, hottest ? hottest / 100 : -1, Monitor.heat(hottest), {
+                preview: hottest ? `${hottest}°C` : "", attention: hottest >= 90 ? 80 : 0
+            });
             const fans = Monitor.fans.map((rpm, i) => row(`Fan reading ${i + 1}`, `${rpm} rpm`));
-            add("fans", "Fans", "\u{f0210}", fans.length ? `${Monitor.fans.join(", ")} rpm` : "No active fan readings", "cooling rpm", fans);
+            add("fans", "Fans", "\u{f0210}", fans.length ? `${Monitor.fans.join(", ")} rpm` : "No active fan readings", "cooling rpm", fans, -1, Theme.accent, {preview: fans.length ? `${Math.max(...Monitor.fans)} rpm` : ""});
 
             const power = Monitor.power;
             const draw = power.watts > 0 ? `${power.watts.toFixed(1)} W` : "No wattage reported";
             const powerRows = power.battery ? [row("Battery power", draw), row("Status", power.status || "Unknown"), row("AC connected", power.ac ? "Yes" : "No")] : [];
-            add("power", "Power draw", "\u{f140b}", [draw, power.status].filter(Boolean).join(" · "), "watts energy", powerRows);
+            add("power", "Power draw", "\u{f140b}", [draw, power.status].filter(Boolean).join(" · "), "watts energy", powerRows, -1, Theme.accent, {preview: power.watts > 0 ? draw : ""});
             const boot = new Date(Date.now() - Monitor.uptime * 1000);
-            add("uptime", "Uptime", "\u{f0150}", Monitor.uptimeText, "boot running since", [row("Running for", Monitor.uptimeText), row("Started at", Qt.formatDateTime(boot, "ddd, d MMM yyyy HH:mm"))]);
+            add("uptime", "Uptime", "\u{f0150}", Monitor.uptimeText, "boot running since", [row("Running for", Monitor.uptimeText), row("Started at", Qt.formatDateTime(boot, "ddd, d MMM yyyy HH:mm"))], -1, Theme.accent, {preview: Monitor.uptimeText});
         }
 
         const updates = Updates.known ? [
@@ -128,7 +141,7 @@ Singleton {
             row("Cache age at last probe", Updates.age < 60 ? "Less than a minute" : duration(Updates.age))
         ] : [];
         updates.push({ label: "Refresh updates", value: "Check cache", action: "refresh" });
-        add("updates", "Updates", "\u{f06b0}", Updates.summary || "No update count available", "packages pacman aur upgrade", updates);
+        add("updates", "Updates", "\u{f06b0}", Updates.summary || "No update count available", "packages pacman aur upgrade", updates, -1, Theme.accent, {preview: Updates.known && Updates.total > 0 ? String(Updates.total) : ""});
         return found;
     }
 

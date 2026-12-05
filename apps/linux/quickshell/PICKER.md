@@ -36,6 +36,12 @@ Source audit at `48e3ef9`, including local AirPods work noted below. **Extend th
 - `Notes` opens a list. Use ↑/↓ or `Ctrl J/K`, then Enter to edit. Typing starts a new note immediately; its first line is the list title. Blank or whitespace-only notes aren’t kept. `Ctrl+D` deletes the selected note; `Ctrl+Z` in the list undoes that deletion. New notes start in Insert mode, existing notes open in Normal. Esc goes Insert/Visual → Normal → empty Home. Backspace in Normal returns to the note list. Notes live in `${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/palette-notes.json`; an existing `palette-notes.txt` is imported once. Note contents never become launcher queries or history.
 - Use arrows or `Ctrl H/J/K/L`. On Processes, left/right switches the sort; on an audio level, it adjusts volume. On a long table, up/down scrolls through the rows.
 
+### Context on Home
+
+Readings sit next to the name: `Battery (14%)`, `CPU (96%)`, `Temperatures (72°C)`. Other system pages show memory and disk use, GPU load, fan RPM, process count, network rates, wattage, profile, uptime or pending update count. Wi-Fi and Bluetooth show connected names, VPN shows the connected city or a service failure, and Input/Output show mute or volume. Idle radios have no suffix. Previews use existing services without scanning or speeding up polling.
+
+On **empty Home only**, attention-worthy entries rise above ordinary pins and usage: battery <15%, temperature ≥90°C, root disk ≥95% used, memory ≥90%, CPU ≥90%, a throttled GPU or ≥95% GPU use, a connected Bluetooth accessory below 15%, or a down Mullvad daemon. Muted audio, disabled radios and a disconnected VPN never raise a page. Searching keeps the normal ranking. Once you move the selection, a new warning doesn’t change which item Enter opens.
+
 ### Notes editor keys
 
 Normal and Visual use a block cursor; Insert uses a thin caret. Both shapes follow the theme accent.
