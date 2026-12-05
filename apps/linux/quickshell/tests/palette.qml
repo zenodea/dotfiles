@@ -1,6 +1,8 @@
 import QtQuick
 import QtTest
 import Quickshell
+import Quickshell.Services.UPower
+import qs.style
 import qs.launcher
 import qs.palette
 import qs.providers
@@ -163,10 +165,35 @@ ShellRoot {
         },
         () => {
             check(!CalcProvider.enabled || (first().card && first().title === "42"), `calculator answers inline, got ${first().title}`);
+            // A very long description must elide in its own colour, not the highlighted title's.
+            search.scope = {id: "fixture", label: "Fixture", tag: "Test", glyph: "!", results: () => [{name: "Fixture title", sub: "Long description ".repeat(80)}]};
+            view.input.text = "fix";
+        },
+        () => {
+            const row = view.resultView.currentItem;
+            const title = row?.children.find(c => c.visible && c.textFormat === Text.StyledText);
+            const desc = row?.children.find(c => c.visible && c.text === first().sub);
+            check(!!title && title.text.includes("<font") && !!desc && desc.truncated && desc.color.toString() === Theme.muted.toString() && desc.textFormat === Text.PlainText, "a truncated result keeps a muted ellipsis and separate match highlighting");
+            search.scope = null;
+            view.input.text = "Notes";
+            check(first().opens?.notes === true, "Home offers the Notes page");
+            if (first().opens?.notes) keys.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
+        },
+        () => {
+            const editor = view.Window.window.activeFocusItem;
+            check(view.notesPage && view.pageItem?.ready && editor?.readOnly === false && !view.input.activeFocus, "opening Notes focuses its writable editor");
+            keys.keyClick(Qt.Key_X, Qt.NoModifier, 0);
+            check(editor?.text === "x" && !search.query && !view.input.text, "notes are not typed into search");
+            keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+            check(!view.pageItem && !search.scope && view.input.activeFocus && Panels.palette, "Escape from Notes returns focus to empty Home");
             view.input.text = "memory";
         },
         () => {
             const all = SystemProvider.entries;
+            const profile = all.find(e => e.opens.id === "power-profile");
+            check(profile?.readings.length === (PowerProfiles.hasPerformanceProfile ? 3 : 2) && profile.readings.every(r => r.action === "profile") && profile.readings.some(r => r.profile === PowerProfiles.profile), "Power profile offers supported choices and the active mode");
+            const battery = all.find(e => e.opens.id === "battery");
+            check(!battery || (battery.readings.some(r => r.action === "profile") && !battery.readings.some(r => ["Battery level", "Status", "Time left", "Until full"].includes(r.label))), "Battery omits duplicate live readings");
             check(all.length > 3 && all.every(e => e.opens?.monitor), "every system command opens a page");
             for (const {name: command, opens} of all) {
                 view.input.text = command;

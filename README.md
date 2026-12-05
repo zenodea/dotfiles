@@ -100,8 +100,11 @@ installed and themed, and the `rofi-dotfiles` and `rofi-power` scripts in
   order. Each system entry opens a monitor page (e.g. `CPU`, `Processes`,
   `Memory`, `Disk`, `Network`). `Wi-Fi`, `Bluetooth` and `VPN` open connection
   settings. `Input` handles microphones; `Output` handles playback devices and
-  app volume. Opening any settings page leaves the device state alone. A Wi-Fi password goes into a
-  masked field, not search. Home shows the commands, not their contents.
+  app volume. `Power profile` and `Battery` let you select a supported power mode.
+  Opening settings does not change device state. `Bluetooth` → `Pair new device…`
+  shows discovery, pairing progress and confirmations in the palette. Bluetooth
+  PINs and Wi-Fi passwords use masked fields, not search. `Notes` opens a
+  multiline scratchpad that saves locally as you type. Home shows commands, not their contents.
   Inside a page, type to filter, move with arrows or `Ctrl H/J/K/L`, and press
   Esc for a clean Home search.
   Theme starts in night mode. Tab switches between night and light previews

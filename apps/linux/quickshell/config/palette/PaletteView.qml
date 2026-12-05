@@ -42,8 +42,9 @@ Rectangle {
     property bool lightThemes: false
     readonly property var results: themePage ? model.results.filter(e => e.item?.light === lightThemes) : model.results
     readonly property var resultView: model.gridPage ? grid : list
-    readonly property bool appPage: !!(model.monitorPage || model.settingsPage)
-    readonly property alias pageItem: pageBody.item
+    readonly property bool notesPage: model.scope?.notes === true
+    readonly property bool appPage: !!(model.monitorPage || model.settingsPage || notesPage)
+    readonly property var pageItem: notesPage ? notesBody.item : pageBody.item
     readonly property var current: {
         const entry = results[resultView.currentIndex];
         return entry?.item?.kind === "blank" ? null : entry ?? null;
@@ -88,7 +89,7 @@ Rectangle {
             return;
         }
         if (pageItem) {
-            pageItem.step(by);
+            pageItem.step?.(by);
             return;
         }
         if (model.gridPage && !acting) {
@@ -234,6 +235,7 @@ Rectangle {
             TextInput {
                 id: input
 
+                enabled: !root.notesPage
                 x: chip.x + (chip.visible ? chip.width + 10 : 0)
                 width: escapeKey.x - x - 12
                 height: parent.height
@@ -265,8 +267,9 @@ Rectangle {
                         root.runner.stop();
                     else if (root.runner)
                         root.runner.dismiss();
-                    else if (root.model.scope)
-                        root.model.scope = null;
+                    else if (root.model.scope) {
+                        if (!root.pageItem?.back?.()) root.model.scope = null;
+                    }
                     else
                         root.dismissed();
                 }
@@ -282,7 +285,7 @@ Rectangle {
                 }
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Backspace && text === "" && root.model.scope) {
-                        root.model.scope = null;
+                        if (!root.pageItem?.back?.()) root.model.scope = null;
                         event.accepted = true;
                         return;
                     }
@@ -347,6 +350,7 @@ Rectangle {
                 x: root.pad
                 y: 10
                 text: {
+                    if (root.notesPage) return "SCRATCHPAD";
                     if (root.model.settingsPage) return "SETTINGS";
                     if (root.model.monitorPage) return "LIVE MONITOR";
                     if (root.runner) return "OUTPUT";
@@ -402,12 +406,29 @@ Rectangle {
             }
         }
 
+        // Keep a failed save recoverable if the user closes and reopens Notes.
+        Loader {
+            id: notesBody
+
+            width: parent.width
+            height: root.rows * root.rowHeight
+            visible: root.notesPage
+            active: false
+            onVisibleChanged: if (visible) active = true
+            sourceComponent: NotesPage {
+                onBackRequested: {
+                    root.model.scope = null;
+                    input.forceActiveFocus();
+                }
+            }
+        }
+
         Loader {
             id: pageBody
 
             width: parent.width
             height: root.rows * root.rowHeight
-            active: root.visible && root.appPage
+            active: root.visible && root.appPage && !root.notesPage
             visible: active
             sourceComponent: root.model.settingsPage ? settingsApp : root.model.monitorPage === "system-detail" ? detailApp : root.model.monitorPage === "network" ? networkApp : computeApp
 
@@ -417,6 +438,10 @@ Rectangle {
                     page: root.model.settingsPage
                     query: root.model.query
                     onRequestSearchFocus: input.forceActiveFocus()
+                    onClearSearch: {
+                        input.text = "";
+                        input.forceActiveFocus();
+                    }
                 }
             }
             Component {
@@ -577,13 +602,27 @@ Rectangle {
                 }
 
                 Label {
+                    id: title
+
                     visible: !row.entry.card
                     x: root.pad + 32
-                    width: (meter.visible ? meter.x : tag.x) - x - 12
+                    width: Math.min(implicitWidth, Math.max(0, (meter.visible ? meter.x : tag.x) - x - 12))
                     anchors.verticalCenter: parent.verticalCenter
                     textFormat: Text.StyledText
-                    text: Fuzzy.marked(row.entry.title, row.entry.positions, Theme.accent) + (row.entry.sub ? `  <font color="${Theme.muted}">${Fuzzy.safe(row.entry.sub)}</font>` : "")
+                    text: Fuzzy.marked(row.entry.title, row.entry.positions, Theme.accent)
                     color: row.selected ? Theme.fgBright : Theme.fg
+                    font.pixelSize: Metrics.fontSize
+                    elide: Text.ElideRight
+                }
+
+                Label {
+                    visible: !row.entry.card && width > 0
+                    x: title.x + title.width + 8
+                    width: Math.max(0, (meter.visible ? meter.x : tag.x) - x - 12)
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: row.entry.sub
+                    textFormat: Text.PlainText
+                    color: Theme.muted
                     font.pixelSize: Metrics.fontSize
                     elide: Text.ElideRight
                 }

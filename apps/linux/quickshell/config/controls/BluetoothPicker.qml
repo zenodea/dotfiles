@@ -9,7 +9,19 @@ import qs.widgets
 Column {
     id: root
 
+    property bool embedded: false
+    property bool browsing: false
     property var matches: label => true
+    signal requestSearchFocus
+    signal editorOpened(Item field)
+
+    function back(): bool {
+        if (!browsing) return false;
+        browsing = false;
+        return true;
+    }
+
+    onPoweredChanged: if (!powered) browsing = false
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
     readonly property bool powered: adapter?.enabled ?? false
     readonly property var devices: Bluetooth.devices.values.filter(d => d.paired || d.connected).sort((a, b) => b.connected - a.connected)
@@ -17,9 +29,24 @@ Column {
     visible: !!adapter
     spacing: 2
 
+    Loader {
+        width: root.width
+        active: root.browsing && root.powered && root.visible
+        visible: active
+        sourceComponent: Component {
+            BluetoothPairing {
+                adapter: root.adapter
+                matches: root.matches
+                onBackRequested: root.back()
+                onRequestSearchFocus: root.requestSearchFocus()
+                onEditorOpened: field => root.editorOpened(field)
+            }
+        }
+    }
+
     Toggle {
         width: parent.width
-        visible: root.matches("Bluetooth radio")
+        visible: !root.browsing && root.matches("Bluetooth radio")
         icon: root.powered ? "󰂯" : "󰂲"
         label: "Bluetooth"
         checked: root.powered
@@ -28,7 +55,7 @@ Column {
 
     Repeater {
         model: ScriptModel {
-            values: root.powered ? root.devices : []
+            values: root.powered && !root.browsing ? root.devices : []
         }
 
         PickRow {
@@ -51,12 +78,16 @@ Column {
 
     PickRow {
         width: parent.width
-        visible: root.powered && root.matches(label)
+        visible: root.powered && !root.browsing && root.matches(label)
         icon: "󰂰"
         label: "Pair new device…"
         onClicked: {
-            Quickshell.execDetached(["blueman-manager"]);
-            Panels.close();
+            if (root.embedded) {
+                root.browsing = true;
+            } else {
+                Quickshell.execDetached(["blueman-manager"]);
+                Panels.close();
+            }
         }
     }
 }

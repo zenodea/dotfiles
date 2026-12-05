@@ -40,7 +40,7 @@ Scope {
         interval: 16
         repeat: true
         onTriggered: {
-            if (!root.open || view.input.activeFocus || tries >= 30) {
+            if (!root.open || search.scope || view.input.activeFocus || tries >= 30) {
                 stop();
                 return;
             }

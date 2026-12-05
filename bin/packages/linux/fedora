@@ -54,6 +54,7 @@ PACKAGES=(
     waybar
     playerctl
     blueman
+    python3-gobject
     NetworkManager
     NetworkManager-tui
     # Any power-profiles provider: Workstation ships tuned-ppd, which conflicts

@@ -11,6 +11,7 @@ Item {
     property string page: ""
     property string query: ""
     signal requestSearchFocus
+    signal clearSearch
 
     readonly property bool soundPage: page === "input" || page === "output"
     readonly property string hint: soundPage ? "↑↓ Select  ·  ←→ Volume  ·  Enter mute / select device" : "Type to filter  ·  ↑↓ Select  ·  Enter activate"
@@ -55,6 +56,10 @@ Item {
 
     function accept(): void {
         current?.activate();
+    }
+
+    function back(): bool {
+        return loader.item?.back?.() ?? false;
     }
 
     function horizontal(by: int): bool {
@@ -138,7 +143,16 @@ Item {
 
     Component {
         id: bluetooth
-        BluetoothPicker { matches: root.matches }
+        BluetoothPicker {
+            embedded: true
+            matches: root.matches
+            onBrowsingChanged: {
+                root.reset();
+                root.clearSearch();
+            }
+            onRequestSearchFocus: root.requestSearchFocus()
+            onEditorOpened: field => Qt.callLater(root.reveal, field)
+        }
     }
 
     Component {

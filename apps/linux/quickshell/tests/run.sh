@@ -42,3 +42,22 @@ printf '%s\n' '#!/bin/sh' 'printf "%s\n" "$@" >> "$XDG_STATE_HOME/theme-calls"' 
 chmod +x "$fixture/bin/dotfiles"
 XDG_STATE_HOME="$fixture/state" PIPEWIRE_RUNTIME_DIR="/run/user/$(id -u)" run_test 'PASS: palette search, scopes, toggles, pins, and command output'
 diff -u <(printf '%s\n' --theme ayu-light) "$fixture/state/theme-calls"
+
+cp -- "$here/notes.qml" "$fixture/shell.qml"
+XDG_STATE_HOME="$fixture/notes-state" run_test 'PASS: local notes, focus, immediate reopen and I/O errors'
+
+# Test the actual BlueZ protocol on a private bus, and its launcher UI with a fake device.
+"$here/pair-bluetooth.py"
+cp -- "$here/pairing.qml" "$fixture/shell.qml"
+unlink "$fixture/scripts"
+mkdir "$fixture/scripts"
+cat >"$fixture/scripts/pair-bluetooth.py" <<'PY'
+#!/usr/bin/python3
+import json
+for kind, answer in [("confirm", "yes"), ("passkey", "001234")]:
+    print(json.dumps({"kind": kind, "text": "Test prompt"}), flush=True)
+    assert json.loads(input()) == {"answer": answer}
+print(json.dumps({"kind": "success", "text": "Paired"}), flush=True)
+PY
+chmod +x "$fixture/scripts/pair-bluetooth.py"
+run_test 'PASS: inline Bluetooth discovery, confirmation, passkey and result'

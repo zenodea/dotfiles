@@ -35,6 +35,13 @@ Singleton {
         const load = value => value >= 0.9 ? Theme.red : value >= 0.7 ? Theme.orange : Theme.accent;
         const group = p => p.name + (p.count > 1 ? `  ×${p.count}` : "");
 
+        const profiles = [[PowerProfile.PowerSaver, "Power saver"], [PowerProfile.Balanced, "Balanced"]];
+        if (PowerProfiles.hasPerformanceProfile) profiles.push([PowerProfile.Performance, "Performance"]);
+        const profileRows = profiles.map(([profile, label]) => ({
+            label, profile, action: "profile", value: profile === PowerProfiles.profile ? "Active power profile" : "Set power profile"
+        }));
+        add("power-profile", "Power profile", "󰾅", profiles.find(p => p[0] === PowerProfiles.profile)?.[1] ?? "Power profiles", "battery performance balanced saver energy", profileRows);
+
         if (battery?.isLaptopBattery) {
             const raw = battery.percentage ?? 0;
             const level = raw <= 1 ? raw : raw / 100;
@@ -43,11 +50,9 @@ Singleton {
             const status = full ? "Full" : charging ? "Charging" : Monitor.power.ac ? "Plugged in" : "On battery";
             const left = duration(charging ? battery.timeToFull : battery.timeToEmpty);
             const parts = [share(level), status];
-            const rows = [row("Battery level", share(level), level), row("Status", status)];
-            if (left && !full) {
+            const rows = profileRows.slice();
+            if (left && !full)
                 parts.push(charging ? `${left} until full` : `${left} left`);
-                rows.push(row(charging ? "Until full" : "Time left", left));
-            }
             if (Math.abs(battery.changeRate ?? 0) > 0.05)
                 rows.push(row(charging ? "Charging at" : "Drawing", `${Math.abs(battery.changeRate).toFixed(1)} W`));
             if (battery.energyCapacity > 0)

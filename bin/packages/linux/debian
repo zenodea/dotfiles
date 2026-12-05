@@ -51,6 +51,7 @@ PACKAGES=(
     waybar
     playerctl
     blueman
+    python3-gi
     network-manager
     power-profiles-daemon
     libnotify-bin

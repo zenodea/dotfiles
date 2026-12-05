@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Services.UPower
 import qs.providers
 import qs.services
 import qs.style
@@ -18,7 +19,7 @@ Item {
     readonly property string needle: query.trim().toLowerCase()
     readonly property var rows: (entry?.readings ?? []).filter(r => !needle || `${r.label} ${r.value}`.toLowerCase().includes(needle))
     readonly property var selected: rows[list.currentIndex]
-    readonly property string hint: !rows.length ? "Type to filter readings" : `↑↓ Select  ·  Enter ${selected?.action === "refresh" ? "to refresh" : "to copy"}  ·  Type to filter`
+    readonly property string hint: !rows.length ? "Type to filter readings" : `↑↓ Select  ·  Enter ${selected?.action === "profile" ? "to set profile" : selected?.action === "refresh" ? "to refresh" : "to copy"}  ·  Type to filter`
 
     function step(by: int): void {
         if (rows.length)
@@ -28,7 +29,10 @@ Item {
     function accept(): void {
         if (!selected)
             return;
-        if (selected.action === "refresh") {
+        if (selected.action === "profile") {
+            if (selected.profile !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
+                PowerProfiles.profile = selected.profile;
+        } else if (selected.action === "refresh") {
             Updates.refresh();
         } else {
             Quickshell.execDetached(["wl-copy", "--", `${selected.label}: ${selected.value}`]);

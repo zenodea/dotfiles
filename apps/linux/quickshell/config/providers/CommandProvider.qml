@@ -15,6 +15,13 @@ Singleton {
 
     readonly property var entries: [
         {
+            name: "Notes",
+            sub: "Jot down a note · saved locally",
+            keywords: "scratchpad quick notes jot memo text",
+            icon: "󰎞",
+            opens: { notes: true, label: "Notes", pageCommand: "Notes", hint: "Local plain text" }
+        },
+        {
             name: "Keep awake",
             sub: "Stop the screen from sleeping",
             keywords: "caffeinate caffeine coffee idle sleep inhibit",
