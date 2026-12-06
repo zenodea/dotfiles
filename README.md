@@ -105,6 +105,8 @@ installed and themed, and the `rofi-dotfiles` and `rofi-power` scripts in
   settings. `Input` handles microphones; `Output` handles playback devices and
   app volume. `Battery` offers power profiles and charge limits on supported
   hardware. Each selector is one vertical stop; browse across with `Ctrl H/L`.
+  `Date & Calendar` shows local time, today’s weather and a browsable month.
+  Use arrows to move by day/week, `PgUp/PgDn` to change month or `Home` for today.
   `Workspaces` groups open windows by workspace; type a program name or window
   title to filter, then press Enter or click a window to focus it. Individual
   windows aren’t repeated in Home search.

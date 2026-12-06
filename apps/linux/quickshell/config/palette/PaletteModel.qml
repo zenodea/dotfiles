@@ -71,7 +71,7 @@ Scope {
                     continue;
                 const byWords = !worded ? 30 : found.words.split(" ").includes(q.toLowerCase()) ? 120 : 90;
                 score = Math.max(title ? title.score : 0, byWords) + (found.provider.weight ?? 0);
-                if (found.opens?.pageCommand && [found.opens.label.toLowerCase(), found.title.toLowerCase(), found.opens.settings].includes(q.toLowerCase()))
+                if (found.opens?.pageCommand && [found.opens.label.toLowerCase(), found.title.toLowerCase(), found.opens.settings, ...(found.opens.aliases ?? [])].includes(q.toLowerCase()))
                     score = Infinity;
                 positions = title ? title.positions : [];
             }

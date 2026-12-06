@@ -70,6 +70,12 @@ run_test 'PASS: note motions, registers and Unicode editing'
 cp -- "$here/workspaces.qml" "$fixture/shell.qml"
 run_test 'PASS: workspace grouping, search, navigation and activation'
 
+# Calendar uses the shared forecast. Exercise known/unknown readings without calling the weather API.
+printf '#!/bin/sh\nexit 1\n' >"$fixture/bin/curl"
+chmod +x "$fixture/bin/curl"
+cp -- "$here/calendar.qml" "$fixture/shell.qml"
+PATH="$fixture/bin:$PATH" run_test 'PASS: calendar navigation, date jumps, clock and weather'
+
 test ! -e "$XDG_CACHE_HOME/charge-calls"
 cp -- "$here/charge-limits.qml" "$fixture/shell.qml"
 run_test 'PASS: battery profile and charge-limit strips'

@@ -13,6 +13,9 @@ Singleton {
     readonly property string verb: "Run"
     readonly property string glyph: "\u{f018d}"
 
+    readonly property date now: clock.date
+    SystemClock { id: clock; precision: SystemClock.Minutes }
+
     readonly property var notesPage: ({ notes: true, label: "Notes", pageCommand: "Notes", hint: "" })
 
     readonly property var entries: [
@@ -29,6 +32,14 @@ Singleton {
             keywords: "workspace windows desktops apps programs switch focus hyprland",
             icon: "󰖯",
             opens: { workspaces: true, label: "Workspaces", pageCommand: "Workspaces", hint: "Search programs, window titles or workspaces…" }
+        },
+        {
+            name: "Date & Calendar",
+            sub: "Local clock, month view and weather",
+            keywords: "date calendar clock time today month year weather forecast outdoor temperature",
+            icon: "󰃭",
+            preview: Qt.formatDateTime(root.now, "ddd d MMM · HH:mm"),
+            opens: { calendar: true, label: "Date & Calendar", pageCommand: "Date & Calendar", aliases: ["calendar", "date", "clock", "time", "weather"], hint: "Jump to YYYY-MM-DD…" }
         },
         {
             name: "Keep awake",

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import qs.launcher
+import qs.providers
 import qs.services
 import qs.style
 import qs.widgets
@@ -44,7 +45,8 @@ Rectangle {
     readonly property var resultView: model.gridPage ? grid : list
     readonly property bool notesPage: model.scope?.notes === true
     readonly property bool workspacePage: model.scope?.workspaces === true
-    readonly property bool appPage: !!(model.monitorPage || model.settingsPage || notesPage || workspacePage)
+    readonly property bool calendarPage: model.scope?.calendar === true
+    readonly property bool appPage: !!(model.monitorPage || model.settingsPage || notesPage || workspacePage || calendarPage)
     readonly property var pageItem: notesPage ? notesBody.item : pageBody.item
     readonly property var current: {
         const entry = results[resultView.currentIndex];
@@ -308,6 +310,12 @@ Rectangle {
                         event.accepted = true;
                         return;
                     }
+                    if (root.calendarPage && !text && event.modifiers === Qt.NoModifier && [Qt.Key_Home, Qt.Key_PageUp, Qt.Key_PageDown].includes(event.key)) {
+                        if (event.key === Qt.Key_Home) root.pageItem.today();
+                        else root.pageItem.moveMonth(event.key === Qt.Key_PageUp ? -1 : 1);
+                        event.accepted = true;
+                        return;
+                    }
                     if (!root.acting && (root.model.gridPage || typeof root.pageItem?.horizontal === "function")) {
                         const left = (event.modifiers === Qt.NoModifier && event.key === Qt.Key_Left) || (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_H);
                         const right = (event.modifiers === Qt.NoModifier && event.key === Qt.Key_Right) || (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_L);
@@ -369,6 +377,7 @@ Rectangle {
                 x: root.pad
                 y: 10
                 text: {
+                    if (root.calendarPage) return "DATE & TIME";
                     if (root.workspacePage) return "WORKSPACES";
                     if (root.notesPage) return root.pageItem?.editing ? "EDIT NOTE" : "NOTES";
                     if (root.model.settingsPage) return "SETTINGS";
@@ -450,8 +459,16 @@ Rectangle {
             height: root.rows * root.rowHeight
             active: root.visible && root.appPage && !root.notesPage
             visible: active
-            sourceComponent: root.workspacePage ? workspaceApp : root.model.settingsPage ? settingsApp : root.model.monitorPage === "system-detail" ? detailApp : root.model.monitorPage === "network" ? networkApp : computeApp
+            sourceComponent: root.calendarPage ? calendarApp : root.workspacePage ? workspaceApp : root.model.settingsPage ? settingsApp : root.model.monitorPage === "system-detail" ? detailApp : root.model.monitorPage === "network" ? networkApp : computeApp
 
+            Component {
+                id: calendarApp
+                CalendarPage {
+                    now: CommandProvider.now
+                    query: root.model.query
+                    onClearSearch: input.text = ""
+                }
+            }
             Component {
                 id: workspaceApp
                 WorkspacePage {
