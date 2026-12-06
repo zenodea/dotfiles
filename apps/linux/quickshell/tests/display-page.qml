@@ -38,7 +38,7 @@ ShellRoot {
             screens: [{ name: "DP-1", width: 1600, height: 900, devicePixelRatio: 1.5 },
                       { name: "HDMI-A-1", model: "Desk", width: 1600, height: 900, devicePixelRatio: 2 }]
             compositor: QtObject {
-                property var monitors: ({ values: [{ name: "DP-1", description: "Studio", scale: 1.5, lastIpcObject: { width: 2400, height: 1350, refreshRate: 119.997 } }] })
+                property var monitors: ({ values: [{ name: "DP-1", description: "Studio", scale: 1.6666666, lastIpcObject: { width: 2400, height: 1350, refreshRate: 119.997 } }] })
                 function refreshMonitors() {}
             }
         }
@@ -51,7 +51,7 @@ ShellRoot {
                     page.step(1);
                     root.check(page.selected.kind === "night" && !page.horizontal(1), "Browse Night Light without changing it");
                     page.query = "studio";
-                    root.check(page.selected.detail === "2400 × 1350 px · 120 Hz · 1.5× scale" && !page.accept(), "Filter by description; compositor mode is pixel resolution");
+                    root.check(page.selected.detail === "2400 × 1350 px · 120 Hz · 1.67× scale" && !page.accept(), "Filter by description; compositor mode is pixel resolution");
                     page.query = "desk";
                     root.check(page.selected.detail === "1600 × 900 logical · 2× scale", "Shell-only geometry is labeled as logical size, not pixels");
                     page.query = "no match";

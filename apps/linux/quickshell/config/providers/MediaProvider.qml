@@ -15,11 +15,19 @@ Singleton {
     readonly property var player: Media.player
 
     readonly property var entries: {
+        const playing = Media.playing;
+        const page = {
+            name: "Now Playing", icon: glyph, sub: "Playback and media players",
+            keywords: "media music now playing song audio track artist player playback",
+            preview: playing ? (playing.trackTitle || Media.label(playing)).replace(/\s+/g, " ").trim() : "",
+            attention: playing ? 100 : 0,
+            opens: { page: "media", label: "Now Playing", pageCommand: "Now Playing", aliases: ["media", "music"], hint: "Filter players or tracks…" }
+        };
         if (!player)
-            return [];
+            return [page];
         const track = [player.trackTitle, player.trackArtist].filter(Boolean).join(" · ") || Media.label(player);
         const words = "media music song track player";
-        return [
+        return [page].concat([
             {
                 name: "playpause",
                 title: player.isPlaying ? "Pause" : "Play",
@@ -49,7 +57,7 @@ Singleton {
             }
         ].filter(e => !e.hidden).map(e => Object.assign({
                 kind: "media"
-            }, e));
+            }, e)));
     }
 
     function results(query: string): var {

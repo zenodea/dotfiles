@@ -210,6 +210,16 @@ ShellRoot {
                 Panels.togglePalette();
                 search.scope = null;
             }
+            for (const [query, page] of [["brightness", "display"], ["tray", "tray"]]) {
+                view.input.text = query;
+                check(first().opens?.page === page, `${query} finds the inline page`);
+                view.accept();
+                check(view.pageItem && view.toolPage === page && !Panels.anyOpen && !Monitor.palettePage, `${page} stays inside the Zen palette`);
+                view.input.text = "no-such-item";
+                check(!view.pageItem.rows.length, `${page} filters inside the page`);
+                keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                check(!search.scope && !view.input.text, `${page} returns to empty Home`);
+            }
             view.input.text = "memory";
         },
         () => {

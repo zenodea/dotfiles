@@ -15,6 +15,10 @@ Singleton {
 
     readonly property bool on: temperature === warm
 
+    function refresh(): void {
+        if (!probe.running) probe.running = true;
+    }
+
     function toggle(): void {
         Quickshell.execDetached(["sh", "-c", `${Quickshell.env("HOME")}/scripts/night-mode`]);
         soon.restart();

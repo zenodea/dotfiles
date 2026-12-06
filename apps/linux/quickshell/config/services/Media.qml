@@ -19,6 +19,9 @@ Singleton {
         return players.find(p => p.isPlaying) ?? players[0] ?? null;
     }
 
+    // A manually selected, paused player must not hide playback in another app.
+    readonly property MprisPlayer playing: player?.isPlaying ? player : players.find(p => p.isPlaying) ?? null
+
     function key(player: var): string {
         return player?.dbusName ?? "";
     }

@@ -42,6 +42,21 @@ Singleton {
             opens: { calendar: true, label: "Date & Calendar", pageCommand: "Date & Calendar", aliases: ["calendar", "date", "clock", "time", "weather"], hint: "Jump to YYYY-MM-DD…" }
         },
         {
+            name: "Display",
+            sub: "Brightness, Night Light and connected monitors",
+            keywords: "display screen brightness backlight monitor outputs night light refresh rate resolution scale",
+            icon: "󰍹",
+            preview: Brightness.available ? `${Brightness.percent}% brightness` : "",
+            opens: { page: "display", label: "Display", pageCommand: "Display", aliases: ["brightness", "monitors"], hint: "Filter controls or monitors…" }
+        },
+        {
+            name: "System Tray",
+            sub: "Browse tray applications and their menus",
+            keywords: "system tray status notifier applet indicator menu icons background apps",
+            icon: "󰏖",
+            opens: { page: "tray", label: "System Tray", pageCommand: "System Tray", aliases: ["tray"], hint: "Filter tray apps or menu items…" }
+        },
+        {
             name: "Keep awake",
             sub: "Stop the screen from sleeping",
             keywords: "caffeinate caffeine coffee idle sleep inhibit",

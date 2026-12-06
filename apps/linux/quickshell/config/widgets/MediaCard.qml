@@ -11,7 +11,8 @@ Item {
     property int artSize: 96
     property int textWidth: 340
 
-    readonly property MprisPlayer player: Media.player
+    property MprisPlayer player: Media.player
+    property bool showButtons: true
 
     readonly property bool playing: player?.isPlaying ?? false
     readonly property string art: player?.trackArtUrl ?? ""
@@ -92,7 +93,9 @@ Item {
             spacing: 2
 
             Label {
-                text: root.player?.trackTitle ?? ""
+                text: root.player?.trackTitle || (root.player ? Media.label(root.player) : "")
+                textFormat: Text.PlainText
+                maximumLineCount: 1
                 color: Theme.fgBright
                 font.pixelSize: 15
                 font.bold: true
@@ -102,6 +105,8 @@ Item {
 
             Label {
                 text: root.player?.trackArtist ?? ""
+                textFormat: Text.PlainText
+                maximumLineCount: 1
                 color: Theme.muted
                 font.pixelSize: 12
                 width: root.textWidth
@@ -110,6 +115,8 @@ Item {
 
             Label {
                 text: root.player?.trackAlbum ?? ""
+                textFormat: Text.PlainText
+                maximumLineCount: 1
                 color: Theme.muted
                 font.pixelSize: 12
                 width: root.textWidth
@@ -202,6 +209,7 @@ Item {
 
                 IconButton {
                     size: 22
+                    visible: root.showButtons
                     icon: "󰒮"
                     enabled: root.player?.canGoPrevious ?? false
                     onClicked: root.player?.previous()
@@ -209,6 +217,7 @@ Item {
 
                 IconButton {
                     size: 22
+                    visible: root.showButtons
                     icon: root.playing ? "󰏤" : "󰐊"
                     enabled: root.player?.canTogglePlaying ?? false
                     onClicked: root.player?.togglePlaying()
@@ -216,6 +225,7 @@ Item {
 
                 IconButton {
                     size: 22
+                    visible: root.showButtons
                     icon: "󰒭"
                     enabled: root.player?.canGoNext ?? false
                     onClicked: root.player?.next()

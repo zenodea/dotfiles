@@ -46,7 +46,8 @@ Rectangle {
     readonly property bool notesPage: model.scope?.notes === true
     readonly property bool workspacePage: model.scope?.workspaces === true
     readonly property bool calendarPage: model.scope?.calendar === true
-    readonly property bool appPage: !!(model.monitorPage || model.settingsPage || notesPage || workspacePage || calendarPage)
+    readonly property string toolPage: model.scope?.page ?? ""
+    readonly property bool appPage: !!(model.monitorPage || model.settingsPage || notesPage || workspacePage || calendarPage || toolPage)
     readonly property var pageItem: notesPage ? notesBody.item : pageBody.item
     readonly property var current: {
         const entry = results[resultView.currentIndex];
@@ -377,6 +378,7 @@ Rectangle {
                 x: root.pad
                 y: 10
                 text: {
+                    if (root.toolPage) return root.model.scope.label.toUpperCase();
                     if (root.calendarPage) return "DATE & TIME";
                     if (root.workspacePage) return "WORKSPACES";
                     if (root.notesPage) return root.pageItem?.editing ? "EDIT NOTE" : "NOTES";
@@ -459,8 +461,24 @@ Rectangle {
             height: root.rows * root.rowHeight
             active: root.visible && root.appPage && !root.notesPage
             visible: active
-            sourceComponent: root.calendarPage ? calendarApp : root.workspacePage ? workspaceApp : root.model.settingsPage ? settingsApp : root.model.monitorPage === "system-detail" ? detailApp : root.model.monitorPage === "network" ? networkApp : computeApp
+            sourceComponent: root.toolPage ? ({media: mediaApp, display: displayApp, tray: trayApp})[root.toolPage] : root.calendarPage ? calendarApp : root.workspacePage ? workspaceApp : root.model.settingsPage ? settingsApp : root.model.monitorPage === "system-detail" ? detailApp : root.model.monitorPage === "network" ? networkApp : computeApp
 
+            Component {
+                id: displayApp
+                DisplayPage { query: root.model.query }
+            }
+            Component {
+                id: trayApp
+                SystemTrayPage {
+                    query: root.model.query
+                    onClearSearch: input.text = ""
+                    onDismissed: root.dismissed()
+                }
+            }
+            Component {
+                id: mediaApp
+                NowPlayingPage { query: root.model.query; onClearSearch: input.text = "" }
+            }
             Component {
                 id: calendarApp
                 CalendarPage {

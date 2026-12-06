@@ -105,6 +105,10 @@ installed and themed, and the `rofi-dotfiles` and `rofi-power` scripts in
   settings. `Input` handles microphones; `Output` handles playback devices and
   app volume. `Battery` offers power profiles and charge limits on supported
   hardware. Each selector is one vertical stop; browse across with `Ctrl H/L`.
+  `Now Playing` is first on empty Home while music or video is playing. Open it
+  to pick a player or control playback. `Display` lets you preview a brightness
+  change before applying it, toggle Night Light and inspect monitor modes.
+  `System Tray` opens app menus inline, even with the bar hidden.
   `Date & Calendar` shows local time, today’s weather and a browsable month.
   Use arrows to move by day/week, `PgUp/PgDn` to change month or `Home` for today.
   `Workspaces` groups open windows by workspace; type a program name or window

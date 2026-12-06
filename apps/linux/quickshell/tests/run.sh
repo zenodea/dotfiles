@@ -76,6 +76,17 @@ chmod +x "$fixture/bin/curl"
 cp -- "$here/calendar.qml" "$fixture/shell.qml"
 PATH="$fixture/bin:$PATH" run_test 'PASS: calendar navigation, date jumps, clock and weather'
 
+# Only the synthetic players on run_test's private session bus receive transport commands.
+cp -- "$here/media-player.py" "$fixture/media-player.py"
+cp -- "$here/now-playing.qml" "$fixture/shell.qml"
+run_test 'PASS: active media recommendation, player selection and transport'
+diff -u <(printf 'Radio Pause\nLibrary Next\n') <(sed 's/^Radio PlayPause$/Radio Pause/' "$XDG_CACHE_HOME/media-calls")
+
+cp -- "$here/display-page.qml" "$fixture/shell.qml"
+run_test 'PASS: display browsing, brightness drafts, night light and monitor modes'
+cp -- "$here/tray-page.qml" "$fixture/shell.qml"
+run_test 'PASS: tray search, nested menus and explicit activation'
+
 test ! -e "$XDG_CACHE_HOME/charge-calls"
 cp -- "$here/charge-limits.qml" "$fixture/shell.qml"
 run_test 'PASS: battery profile and charge-limit strips'

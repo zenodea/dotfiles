@@ -45,7 +45,7 @@ Item {
             else if (screen?.width > 0 && screen.height > 0) detail.push(`${screen.width} × ${screen.height} logical`);
             if (mode?.refreshRate > 0) detail.push(`${Math.round(mode.refreshRate * 100) / 100} Hz`);
             const scale = monitor?.scale || screen?.devicePixelRatio;
-            if (scale > 0) detail.push(`${scale}× scale`);
+            if (scale > 0) detail.push(`${Math.round(scale * 100) / 100}× scale`);
             add("monitor", desc && desc !== name ? `${name} · ${desc}` : name, detail.join(" · ") || "Mode unavailable", "display monitor output");
         }
         for (const m of monitors) if (m) output(m, screens.find(s => s?.name === m.name));
