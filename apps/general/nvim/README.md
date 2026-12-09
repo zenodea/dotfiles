@@ -1,12 +1,14 @@
 # nvim
 
-Lua config, lazy.nvim, one plugin file per concern.
+Neovim 0.12+ and Git. Plugins are managed by the built-in `vim.pack`; setup is ordinary Lua.
 
 ```
 config/
-    init.lua                 bootstrap: config.* then lazy with plugins/*
-    lua/config/              options, keymaps, autocmds
-    lua/plugins/             one spec file per area (see below)
+    init.lua                 load settings, packages, then plugin setup
+    nvim-pack-lock.json      native lockfile: sources and exact revisions
+    lua/mini/                eight vendored Mini modules (source and license in config/)
+    lua/config/              options, keymaps, autocmds, Rex integration
+    lua/plugins/             one setup file per area (see below)
     lua/dotfiles/theme.lua   generated palette (gitignored)
 templates/theme.lua          rendered by switch-theme → lua/dotfiles/theme.lua
 ```
@@ -22,34 +24,30 @@ file-watches it, so a theme switch re-themes running instances — that's why
 
 | file | holds |
 |---|---|
-| `mini.lua` | all mini.* (ai, surround, comment, base16 theming + watcher) |
+| `mini.lua` | all mini.* (ai, surround, icons, pick + extra pickers, clue key hints, statusline, base16 theming + watcher) |
 | `treesitter.lua` | nvim-treesitter (`main`), highlighting, parser auto-install |
-| `git.lua` | gitsigns, lazygit |
-| `coding.lua` | todo-comments, acp, nextedit |
-| `completion.lua` | blink.cmp, LuaSnip, lazydev |
-| `lsp.lua` | lspconfig, mason, conform, trouble, typescript-tools, fidget |
-| `navigation.lua` | telescope, neo-tree, harpoon, tmux-navigator, flash, neoscroll |
-| `debug.lua` | DAP, neotest |
-| `obsidian.lua` | obsidian.nvim, render-markdown |
-| `tools.lua` | dadbod, kulala |
-| `ui.lua` | lualine, noice, which-key, notify |
+| `git.lua` | gitsigns |
+| `navigation.lua` | tmux-navigator, flash |
+| `image.lua` | snacks.nvim for inline images |
 
-## Presets
+`config/` is the [nvim-config submodule](https://github.com/zenodea/nvim-config). `init.lua` loads five plugins from `nvim-pack-lock.json`; Mini is included locally. There’s no preset to choose and no language server or debugger setup. Commit and push editor changes in the submodule first, then record the updated pin in dotfiles. `app.sh` and the theme template stay in dotfiles.
 
-`.nvim-preset` at the repo root names the preset to load. No file, or an
-empty one, loads `all`.
+The editor uses Neovim’s experimental `ui2` for the command line and messages. Try `:` and `:messages`. To compare with the standard UI for the current session, run `:lua require('vim._core.ui2').enable({ enable = false })`.
 
-| preset | loads |
-|---|---|
-| `all` | every file in `plugins/` and `plugins/extras/` |
-| `minimal` | mini, treesitter, navigation, git, ui, image: highlighting, theme, neo-tree, telescope, lazygit, inline images; no LSP, completion or debugging |
+### Managing plugins
 
-Presets are lists of plugin modules in `lua/config/preset.lua`; add one there.
-Each preset other than `all` pins its plugins in its own
-`lazy-lock.<preset>.json`, because lazy rewrites a lockfile with only the
-plugins it loaded.
+- **List active plugins:** `:lua vim.print(vim.iter(vim.pack.get(nil, {info=false})):filter(function(p) return p.active end):map(function(p) return p.spec.name end):totable())`
+- **Update:** `:lua vim.pack.update()`; review the proposed changes, `:write` to apply or `:quit` to cancel, then restart Neovim. Commit the updated lockfile.
+- **Restore tracked versions on an existing install:** `:lua vim.pack.update(nil, {target='lockfile'})`, review, `:write`, restart.
+- **Upgrading another machine:** before starting Neovim, move the old `mini.nvim` directory (and any other retired plugins) out of `site/pack/core/opt/`. Otherwise `vim.pack` puts them back in the lockfile. If Git cannot initialize the submodule because the old `config/` is not empty, back up the leftover directory first, then rerun `./install.sh` to check out the config and render the palette.
 
-## Rex integration (both presets, no new dependencies)
+Packages live in `stdpath('data')/site/pack/core/opt/`. The old `stdpath('data')/lazy/` directory is not used.
+
+**File browsing:** netrw is the bundled file explorer. `Space e` toggles a 40-column left sidebar, `Space o` focuses it, and `Space E` reveals the current file in its folder. The tree uses your existing `mini.icons` colors and glyphs; the icons are display-only. `:Explore` still opens in the current window.
+
+Inside the tree, `Enter` expands a directory or opens a file, `-` goes up, and `H` toggles dotfiles. File actions are **netrw's**: `%` creates a file, `d` creates a directory, `R` renames, and `D` deletes. Git and diagnostic badges are not shown in the tree.
+
+## Rex integration
 
 `config/rex.lua` and `config/rex_edit.lua` use the installed `rex` and `nvim`
 CLIs. Nothing else is installed and no background bridge service runs.
@@ -102,8 +100,7 @@ panels. With no matching editor, it starts a normal blocking Neovim. `$EDITOR`
 and blocking commit-message editing are deliberately unchanged.
 
 `e` in a Rex Lazygit popup uses the same opener. The popup is minimized, not
-killed; `Ctrl-a Shift-l` restores that same Lazygit. The existing callback for
-Lazygit inside Neovim also remains available.
+killed; `Ctrl-a Shift-l` restores that same Lazygit.
 
 After installing/syncing these dotfiles, reload Rex with `rex config reload`.
 Start a new Neovim for socket registration and a new shell for the `e` shortcut.
@@ -113,24 +110,25 @@ Start a new Neovim for socket registration and a new shell for the `e` shortcut.
 From the repository root:
 
 ```sh
+nvim --headless '+luafile apps/general/nvim/tests/pack.lua'
+nvim --headless '+luafile apps/general/nvim/tests/explorer.lua'
 nvim --headless -u NONE -l apps/general/nvim/tests/rex.lua
 python3 apps/general/nvim/tests/integration.py
 ```
 
-The second test uses Python's standard library and a disposable Rex server,
+The Python test uses the standard library and a disposable Rex server,
 Neovim instances, a fake Pi, and the installed Lazygit. It never uses the user's
 running sessions or sends messages to a real agent.
 
 ## Treesitter
 
 Parsers build with the `tree-sitter` CLI (`tree-sitter-cli` package) and a C
-compiler. Opening a filetype with no parser installs one, then highlights the
-buffer. Without the CLI, nvim warns once per session and highlights only what
+compiler. With the CLI installed, startup requests the parsers listed in
+`plugins/treesitter.lua` and checks for parser updates once per plugin revision.
+Opening another supported filetype installs its parser on demand. Without the CLI, nvim warns once per session and highlights only what
 is already installed.
 
 ## Conventions
 
-- mini.nvim is spec'd only in `mini.lua`: lazy.nvim merges duplicate specs but
-  keeps a single config function per plugin.
-- `<C-d>`/`<C-u>` stay instant (no neoscroll) so the ghostty cursor-trail
-  shader fires on them.
+- Keep all mini.nvim setup in `plugins/mini.lua`.
+- `<C-d>`/`<C-u>` recenter instantly; `zt`, `zz` and `zb` are native motions.

@@ -1,6 +1,6 @@
 # Rex ↔ Neovim: integration investigation
 
-**Implementation follow-up:** navigation, Pi context sending, and editor reuse are now implemented locally without new dependencies. See the [usage and test instructions](../nvim/README.md#rex-integration-both-presets-no-new-dependencies). The findings below are the pre-implementation investigation snapshot.
+**Implementation follow-up:** navigation, Pi context sending, and editor reuse are now implemented locally without new dependencies. See the [usage and test instructions](../nvim/README.md#rex-integration). The findings below are the pre-implementation investigation snapshot.
 
 Investigated 2026-11-16. Recommendation: keep Rex responsible for the workspace and Neovim responsible for editing. Start with navigation; add editor-to-agent context only after that feels right. No configuration or existing terminal layout was changed during this investigation.
 
@@ -8,7 +8,7 @@ Investigated 2026-11-16. Recommendation: keep Rex responsible for the workspace 
 
 | Finding | Local source |
 | --- | --- |
-| Neovim uses the `minimal` preset, with navigation, Git, UI and images but not the coding/quickask/debug modules. | [preset selection](../../../.nvim-preset), [preset definitions](../nvim/config/lua/config/preset.lua) |
+| Neovim has navigation, Git, UI and images without a full coding or debugging stack. | [editor configuration](../nvim/config/init.lua) |
 | `Ctrl-h/j/k/l` already moves between Neovim windows, with tmux integration and a custom herdr edge handoff. No Rex branch exists. | [navigation.lua](../nvim/config/lua/plugins/navigation.lua), [keymaps.lua](../nvim/config/lua/config/keymaps.lua) |
 | Rex uses `Ctrl-a` prefix navigation and `Ctrl-Alt-h/j/k/l`; its comments explicitly reserve bare Ctrl keys for applications. | [init.lua](init.lua) |
 | Rex already opens Lazygit/Yazi popups in the focused foreground process's cwd. | [init.lua](init.lua) |
@@ -40,11 +40,11 @@ Existing implementations worth borrowing from rather than inventing a protocol:
 
 **Experience:** select code, attach `src/example.ts:12-20` to the Pi input in another Rex pane, then type a question. Or add comments to selected code and send the comments together, without manually copying filenames or snippets.
 
-[crierr/rex-relay.nvim](https://github.com/crierr/rex-relay.nvim) already documents this workflow, including Pi, same-tab preference, an agent picker, and separate paste versus submit commands. `:Relay ref` sends a path/range without submitting; `:Relay comment` records comments; `:Relay send` pastes them; `:Relay submit` additionally presses Enter. This is a context bridge, not an embedded AI chat UI. It would fit the minimal preset without enabling the full coding stack. [P1]
+[crierr/rex-relay.nvim](https://github.com/crierr/rex-relay.nvim) already documents this workflow, including Pi, same-tab preference, an agent picker, and separate paste versus submit commands. `:Relay ref` sends a path/range without submitting; `:Relay comment` records comments; `:Relay send` pastes them; `:Relay submit` additionally presses Enter. This is a context bridge, not an embedded AI chat UI. It would fit the editor without adding a full coding stack. [P1]
 
-The [Rex adapter source](https://github.com/crierr/rex-relay.nvim/blob/72742f0a8443de225bf47355490359331087874f/lua/rex-relay/rex.lua) uses block listing, program status, process cwd, bracketed paste, and block focus. The installed Rex APIs expose these primitives. A read-only query of this session's Pi pane returned `app=pi`, `state=working`, confirming the identity information is actually present here. This verifies a prerequisite, **not** end-to-end plugin delivery. A new plugin spec must also be included by the minimal preset (or placed in an already imported concern), with the minimal lockfile updated; simply creating another `plugins/*.lua` file would not enable it here.
+The [Rex adapter source](https://github.com/crierr/rex-relay.nvim/blob/72742f0a8443de225bf47355490359331087874f/lua/rex-relay/rex.lua) uses block listing, program status, process cwd, bracketed paste, and block focus. The installed Rex APIs expose these primitives. A read-only query of this session's Pi pane returned `app=pi`, `state=working`, confirming the identity information is actually present here. This verifies a prerequisite, **not** end-to-end plugin delivery. Adding a plugin would require declaring it in `init.lua` and updating the lockfile; creating a `plugins/*.lua` file alone would not enable it.
 
-**Cautions from source:** discovery accepts a pane with a status `app`, rather than checking a strict agent allowlist; commands wait synchronously without an explicit timeout; submit uses a 300 ms delayed Enter. Start with paste-only delivery, explicitly select/check the target, and do not assume arbitrary status-reporting programs are safe destinations. Comments are in memory only. The default `<leader>a` maps would overlap the optional quickask module if that module is enabled later. [P1]
+**Cautions from source:** discovery accepts a pane with a status `app`, rather than checking a strict agent allowlist; commands wait synchronously without an explicit timeout; submit uses a 300 ms delayed Enter. Start with paste-only delivery, explicitly select/check the target, and do not assume arbitrary status-reporting programs are safe destinations. Comments are in memory only. [P1]
 
 For a deeper review workflow, [paul-enz/reviewr.nvim](https://github.com/paul-enz/reviewr.nvim) documents diff scopes, line comments, Rex agent delivery including Pi, and an agent-turn view. It is broader than a simple context relay; do not install both by default. Its README, not its full implementation, was reviewed. [P2]
 

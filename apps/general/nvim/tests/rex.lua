@@ -58,11 +58,8 @@ navigate_action('h')
 assert(#events == 2, 'inspection failure must forward the application key')
 _G.rex = nil
 
-local specs = dofile(root .. '/apps/general/nvim/config/lua/plugins/navigation.lua')
-local navigate
-for _, spec in ipairs(specs) do
-  if spec[1] == 'christoomey/vim-tmux-navigator' then navigate = spec.keys[4][2] end
-end
+require 'config.pane_keys'
+local navigate = vim.fn.maparg('<C-l>', 'n', false, true).callback
 local tmux = false
 vim.api.nvim_create_user_command('TmuxNavigateRight', function() tmux = true end, {})
 vim.env.TMUX = 'nested'
@@ -175,9 +172,5 @@ local float = vim.api.nvim_open_win(float_buffer, true, { relative = 'editor', r
 edit.open(file, 1)
 assert(vim.api.nvim_get_current_win() ~= float and vim.api.nvim_win_is_valid(float), 'floating panels must not be replaced')
 vim.api.nvim_win_close(float, true)
-vim.g.lazygit_opened = 1
-edit.open(other, 1)
-vim.defer_fn(function() vim.g.lazygit_opened = 0 end, 10)
-assert(vim.wait(1000, function() return vim.api.nvim_buf_get_name(0) == other end), 'wait for lazygit exit before handing off')
 vim.fn.delete(directory, 'rf')
-print('PASS: quoted filenames, line clamping, unsaved buffers, fixed/floating panels and lazygit exit delay')
+print('PASS: quoted filenames, line clamping, unsaved buffers and fixed/floating panels')

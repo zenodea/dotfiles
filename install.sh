@@ -154,6 +154,12 @@ if [ "$CHECK" = 1 ]; then
     return 0 2> /dev/null || exit 0
 fi
 
+# A plain clone has no editor config yet. Fetch it before creating links
+# or rendering the machine-local palette into the submodule checkout.
+if [ ! -f "$DOTFILES/apps/general/nvim/config/init.lua" ]; then
+    git -C "$DOTFILES" submodule update --init -- apps/general/nvim/config
+fi
+
 link_all
 
 # wallpapers/ is a submodule (github.com/zenodea/wallpapers). A plain `git

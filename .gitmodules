@@ -4,3 +4,6 @@
 [submodule "apps/general/pi/pi-config"]
 	path = apps/general/pi/pi-config
 	url = https://github.com/zenodea/pi-config
+[submodule "apps/general/nvim/config"]
+	path = apps/general/nvim/config
+	url = https://github.com/zenodea/nvim-config.git

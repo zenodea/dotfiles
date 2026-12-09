@@ -55,7 +55,7 @@ defaults to no, fetching the cursor theme, oh-my-zsh and Commit Mono from
 upstream instead; pass `--aur` or `--no-aur` to skip the question.
 
 `install.sh` symlinks the configs and the `dotfiles` command, checks out the
-wallpapers submodule if it's missing, and renders the current theme. Any file
+missing Neovim, wallpapers and Pi submodules, and renders the current theme. Any file
 it would replace gets moved to `<file>.bak` first.
 
 ## Layout
@@ -76,6 +76,7 @@ bin/                         dotfiles, switch-theme, install-packages
 bin/packages/macos/Brewfile  everything macOS installs
 lib/common.sh                helpers shared by bin/ and install.sh
 lib/dotfiles/                the dotfiles command's subcommands
+apps/general/nvim/config/    submodule: github.com/zenodea/nvim-config
 wallpapers/                  submodule: github.com/zenodea/wallpapers
 screenshots/                 images for this README
 ```

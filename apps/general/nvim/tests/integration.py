@@ -66,10 +66,7 @@ with tempfile.TemporaryDirectory(prefix="rex-nvim-test-") as temporary:
         init = tmp / "init.lua"
         init.write_text(f"vim.opt.rtp:prepend({json.dumps(str(CONFIG))})\n"
                         "require('config.rex').setup()\n"
-                        f"for _, spec in ipairs(dofile({json.dumps(str(CONFIG / 'lua/plugins/navigation.lua'))})) do\n"
-                        "  if spec[1] == 'christoomey/vim-tmux-navigator' then\n"
-                        "    for _, key in ipairs(spec.keys) do vim.keymap.set('n', key[1], key[2]) end\n"
-                        "  end\nend\n")
+                        "require 'config.pane_keys'\n")
         created = rex("new", "Integration test", "-c", str(project), "--json", "--shell=none", "--",
                       "nvim", "-u", str(init), "-n", "-i", "NONE", str(original))
         session = created["session_id"]
