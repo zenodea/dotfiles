@@ -1,11 +1,12 @@
 # nvim
 
-Neovim 0.12+ and Git. Plugins are managed by the built-in `vim.pack`; setup is ordinary Lua.
+Neovim 0.12+ and Git. Only Tree-sitter uses `vim.pack`. Other plugins are vendored; setup is ordinary Lua.
 
 ```
 config/
     init.lua                 load settings, packages, then plugin setup
-    nvim-pack-lock.json      native lockfile: sources and exact revisions
+    nvim-pack-lock.json      pinned nvim-treesitter revision
+    pack/vendor/start/       Flash, Snacks and Gitsigns, loaded from disk
     lua/mini/                eight vendored Mini modules (source and license in config/)
     lua/config/              options, keymaps, autocmds, Rex integration
     lua/plugins/             one setup file per area (see below)
@@ -27,19 +28,19 @@ file-watches it, so a theme switch re-themes running instances — that's why
 | `mini.lua` | all mini.* (ai, surround, icons, pick + extra pickers, clue key hints, statusline, base16 theming + watcher) |
 | `treesitter.lua` | nvim-treesitter (`main`), highlighting, parser auto-install |
 | `git.lua` | gitsigns |
-| `navigation.lua` | tmux-navigator, flash |
+| `navigation.lua` | Flash jumps |
 | `image.lua` | snacks.nvim for inline images |
 
-`config/` is the [nvim-config submodule](https://github.com/zenodea/nvim-config). `init.lua` loads five plugins from `nvim-pack-lock.json`; Mini is included locally. There’s no preset to choose and no language server or debugger setup. Commit and push editor changes in the submodule first, then record the updated pin in dotfiles. `app.sh` and the theme template stay in dotfiles.
+`config/` is the [nvim-config submodule](https://github.com/zenodea/nvim-config). Mini, Flash, Snacks and Gitsigns ship with the config; see the submodule README for their upstream revisions and update instructions. There’s no preset to choose and no language server or debugger setup. Commit and push editor changes in the submodule first, then record the updated pin in dotfiles. `app.sh` and the theme template stay in dotfiles.
 
 The editor uses Neovim’s experimental `ui2` for the command line and messages. Try `:` and `:messages`. To compare with the standard UI for the current session, run `:lua require('vim._core.ui2').enable({ enable = false })`.
 
 ### Managing plugins
 
-- **List active plugins:** `:lua vim.print(vim.iter(vim.pack.get(nil, {info=false})):filter(function(p) return p.active end):map(function(p) return p.spec.name end):totable())`
-- **Update:** `:lua vim.pack.update()`; review the proposed changes, `:write` to apply or `:quit` to cancel, then restart Neovim. Commit the updated lockfile.
+- **List active `vim.pack` plugins (Tree-sitter only):** `:lua vim.print(vim.iter(vim.pack.get(nil, {info=false})):filter(function(p) return p.active end):map(function(p) return p.spec.name end):totable())`
+- **Update Tree-sitter:** `:lua vim.pack.update()`; review the proposed changes, `:write` to apply or `:quit` to cancel, then restart Neovim. Commit the updated lockfile.
 - **Restore tracked versions on an existing install:** `:lua vim.pack.update(nil, {target='lockfile'})`, review, `:write`, restart.
-- **Upgrading another machine:** before starting Neovim, move the old `mini.nvim` directory (and any other retired plugins) out of `site/pack/core/opt/`. Otherwise `vim.pack` puts them back in the lockfile. If Git cannot initialize the submodule because the old `config/` is not empty, back up the leftover directory first, then rerun `./install.sh` to check out the config and render the palette.
+- **Upgrading another machine:** before starting Neovim, move the old `mini.nvim`, `flash.nvim`, `snacks.nvim`, `gitsigns.nvim`, and `vim-tmux-navigator` directories (if present) out of `site/pack/core/opt/`. Otherwise `vim.pack` puts them back in the lockfile. If Git cannot initialize the submodule because the old `config/` is not empty, back up the leftover directory first, then rerun `./install.sh` to check out the config and render the palette.
 
 Packages live in `stdpath('data')/site/pack/core/opt/`. The old `stdpath('data')/lazy/` directory is not used.
 
@@ -58,7 +59,7 @@ CLIs. Nothing else is installed and no background bridge service runs.
 Outside Neovim these keys navigate Rex panes; a nested tmux retains its keys.
 Embedded Neovim terminals leave terminal-input mode before moving. Navigation
 stops at the outside edge instead of wrapping. Existing `Ctrl-a` pane shortcuts
-and non-Rex tmux/herdr navigation remain available.
+and herdr navigation remain available. Inside tmux these keys move between Neovim splits only; use tmux’s own bindings to change panes.
 
 ### Send context to Pi
 

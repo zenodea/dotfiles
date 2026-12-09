@@ -60,15 +60,19 @@ _G.rex = nil
 
 require 'config.pane_keys'
 local navigate = vim.fn.maparg('<C-l>', 'n', false, true).callback
-local tmux = false
-vim.api.nvim_create_user_command('TmuxNavigateRight', function() tmux = true end, {})
+local before = #calls
 vim.env.TMUX = 'nested'
+vim.cmd 'vsplit | wincmd h'
+local left = vim.api.nvim_get_current_win()
 navigate()
-assert(tmux, 'nested tmux must keep precedence over Rex')
+assert(vim.api.nvim_get_current_win() ~= left, 'Ctrl-l must move to the right split')
+navigate()
+assert(#calls == before, 'inside tmux, navigation must stop at the Neovim edge')
+vim.cmd 'only'
 vim.env.TMUX, vim.env.REX_SESSION, vim.env.HERDR_PANE_ID = nil, nil, 'herdr-pane'
 navigate()
 assert(calls[#calls].argv[1] == 'herdr', 'herdr navigation must remain available')
-print('PASS: Rex/Neovim navigation, embedded terminals, tmux/herdr precedence and prefix fallback')
+print('PASS: Rex/Neovim navigation, embedded terminals, native splits inside tmux, herdr handoff and prefix fallback')
 
 local status, foreground = { app = 'pi', state = 'idle', owner = { pid = 42, name = 'node' } }, { pid = 42, name = 'node', cwd = '/project' }
 local written, pasted, focused = nil, true, false
