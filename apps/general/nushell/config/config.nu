@@ -7,6 +7,7 @@ if "PATH" not-in $env { $env.PATH = ["/usr/bin" "/bin" "/usr/sbin" "/sbin"] }
 path add --append ~/.filen-cli/bin
 path add ...([
     ~/.local/bin
+    ~/google-cloud-sdk/bin
     ~/.local/lib/node_modules/.bin
     ~/.npm-global/bin
     ~/.cargo/bin
