@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Services.Pipewire
+import qs.services
 import qs.style
 import qs.widgets
 
@@ -31,6 +32,16 @@ BarButton {
     level: muted ? 0 : volume
     title: muted ? "Muted" : `Volume ${Math.round(volume * 100)}%`
     detail: sink?.description ?? sink?.name ?? ""
+    popoutContent: AirPods.active ? airpods : null
+
+    Component {
+        id: airpods
+
+        AirPodsPopout {
+            heading: root.title
+            level: root.level
+        }
+    }
 
     onClicked: mouse => {
         if (mouse.button === Qt.RightButton)
