@@ -42,5 +42,10 @@ apps/linux/vifm/config/theme.vifm
 apps/linux/waybar/config/style.css
 apps/mac/raycast/theme.json
 
+# Linked worktrees created alongside submodules are not new submodules.
+/apps/general/pi/pi-config-wt/
+/apps/general/nvim/config-wt/
+/wallpapers-wt/
+
 # Vendored pi packages install their runtime deps in place.
 apps/general/pi/team-vendor/*/node_modules/
