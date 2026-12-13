@@ -15,6 +15,14 @@ Singleton {
     readonly property bool enabled: ClipboardHistory.available
     readonly property string glyph: "\u{f014d}"
 
+    readonly property var clearPage: ({
+        id: "confirm-clipboard", label: "Clear clipboard history?", glyph: "󰩹", tag: "", fleeting: true,
+        hint: "This deletes saved history, not your current clipboard.",
+        results: () => [{name: "Cancel", sub: "Keep all saved entries"}, {name: "Clear all saved entries", sub: "This cannot be undone"}],
+        actions: item => item.name === "Cancel" ? [{label: "Cancel", stay: true, opens: ClipboardProvider, unlogged: true}]
+            : [{label: "Confirm clear", run: () => ClipboardHistory.wipe(), unlogged: true}]
+    })
+
     function results(query: string): var {
         const q = query.trim().toLowerCase();
         return ClipboardHistory.entries.filter(e => !q || e.preview.toLowerCase().includes(q)).map(e => ({

@@ -12,6 +12,7 @@ Singleton {
     readonly property string label: "Calculator"
     readonly property string tag: "Calculator"
     readonly property string prefix: "="
+    readonly property string hint: "Enter an expression or unit conversion…"
     readonly property string verb: "Copy result"
     readonly property bool live: true
     readonly property bool fleeting: true
@@ -20,7 +21,7 @@ Singleton {
 
     property var answers: []
     property string asked: ""
-    property bool wanted: false
+    readonly property bool wanted: asked !== ""
 
     function wants(query: string): bool {
         const q = query.trim();
@@ -33,7 +34,6 @@ Singleton {
 
     function ask(query: string): void {
         asked = query.trim().replace(/^=\s*/, "");
-        wanted = wants(query);
         if (wanted) {
             soon.restart();
             return;

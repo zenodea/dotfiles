@@ -153,6 +153,7 @@ Rectangle {
     border.color: line
 
     onResultsChanged: sync()
+    onVisibleChanged: if (!visible && model?.scope === AskProvider) model.scope = null
     onActingChanged: {
         menu.currentIndex = 0;
         if (acting && !model.scope && !model.query.trim()) homeSelection = current?.key ?? "";
@@ -166,6 +167,7 @@ Rectangle {
             root.lightThemes = false;
             root.reset();
             const destination = root.model.scope;
+            if (destination !== AskProvider && AskProvider.showing) AskProvider.dismiss();
             if (destination?.clipboardId) Qt.callLater(() => {
                 if (root.visible && root.model.scope === destination) notesBody.item?.importClip(destination.clipboardId);
             });
@@ -258,6 +260,7 @@ Rectangle {
                 id: input
 
                 enabled: !root.notesPage
+                readOnly: root.model.scope === ClipboardProvider.clearPage
                 x: chip.x + (chip.visible ? chip.width + 10 : 0)
                 width: escapeKey.x - x - 12
                 height: parent.height
@@ -272,7 +275,9 @@ Rectangle {
                 onTextChanged: {
                     const target = root.model.scope ? null : root.model.prefixed(text.charAt(0));
                     if (target) {
+                        const rest = text.slice(1);
                         root.model.scope = target;
+                        input.text = rest;
                         return;
                     }
                     if (root.runner)
@@ -285,6 +290,8 @@ Rectangle {
                 Keys.onEscapePressed: {
                     if (root.acting)
                         root.acting = false;
+                    else if (root.model.scope === AskProvider)
+                        root.model.scope = null;
                     else if (root.runner?.running)
                         root.runner.stop();
                     else if (root.runner)
@@ -297,8 +304,12 @@ Rectangle {
                 }
                 Keys.onDownPressed: root.step(1)
                 Keys.onUpPressed: root.step(-1)
-                Keys.onReturnPressed: root.accept()
-                Keys.onEnterPressed: root.accept()
+                function enter(modifiers): void {
+                    if ((modifiers & Qt.AltModifier) && root.toolPage === "tray") root.pageItem?.alternate();
+                    else root.accept();
+                }
+                Keys.onReturnPressed: event => enter(event.modifiers)
+                Keys.onEnterPressed: event => enter(event.modifiers)
                 Keys.onTabPressed: {
                     if (root.themePage)
                         root.switchThemeMode();
@@ -306,6 +317,16 @@ Rectangle {
                         root.acting = !root.runner && !root.acting && root.actions.length > 1;
                 }
                 Keys.onPressed: event => {
+                    if (event.key === Qt.Key_Delete && event.modifiers === Qt.ControlModifier && root.model.scope === ClipboardProvider) {
+                        root.model.scope = ClipboardProvider.clearPage;
+                        event.accepted = true;
+                        return;
+                    }
+                    if (event.key === Qt.Key_Delete && root.toolPage === "notifications" && (event.modifiers === Qt.ControlModifier || (!text && event.modifiers === Qt.NoModifier))) {
+                        root.pageItem?.dismissSelected();
+                        event.accepted = true;
+                        return;
+                    }
                     if (event.key === Qt.Key_Backspace && text === "" && root.model.scope) {
                         if (!root.pageItem?.back?.()) root.model.scope = null;
                         event.accepted = true;
@@ -368,6 +389,7 @@ Rectangle {
             width: parent.width
             height: Metrics.borderWidth
             color: root.line
+            DividerGlide { visible: root.runner === AskProvider && AskProvider.running }
         }
 
         Item {
@@ -384,7 +406,9 @@ Rectangle {
                     if (root.notesPage) return root.pageItem?.editing ? "EDIT NOTE" : "NOTES";
                     if (root.model.settingsPage) return "SETTINGS";
                     if (root.model.monitorPage) return "LIVE MONITOR";
+                    if (root.runner === AskProvider) return "ANSWER";
                     if (root.runner) return "OUTPUT";
+                    if (root.model.scope === ClipboardProvider.clearPage) return "CONFIRM CLEAR";
                     if (root.themePage) return (root.lightThemes ? "LIGHT THEMES" : "NIGHT THEMES") + (root.results.length ? "" : "  ·  NO MATCHES");
                     if (!root.results.length) return root.model.scope?.live && input.text.trim().length < 2 ? "START TYPING" : "NO RESULTS";
                     if (input.text.trim()) return "RESULTS";
@@ -461,11 +485,15 @@ Rectangle {
             height: root.rows * root.rowHeight
             active: root.visible && root.appPage && !root.notesPage
             visible: active
-            sourceComponent: root.toolPage ? ({media: mediaApp, display: displayApp, tray: trayApp})[root.toolPage] : root.calendarPage ? calendarApp : root.workspacePage ? workspaceApp : root.model.settingsPage ? settingsApp : root.model.monitorPage === "system-detail" ? detailApp : root.model.monitorPage === "network" ? networkApp : computeApp
+            sourceComponent: root.toolPage ? ({media: mediaApp, display: displayApp, tray: trayApp, notifications: notificationsApp})[root.toolPage] : root.calendarPage ? calendarApp : root.workspacePage ? workspaceApp : root.model.settingsPage ? settingsApp : root.model.monitorPage === "system-detail" ? detailApp : root.model.monitorPage === "network" ? networkApp : computeApp
 
             Component {
                 id: displayApp
                 DisplayPage { query: root.model.query }
+            }
+            Component {
+                id: notificationsApp
+                NotificationsPage { query: root.model.query; onDismissed: root.dismissed() }
             }
             Component {
                 id: trayApp
@@ -755,8 +783,12 @@ Rectangle {
                 x: root.pad
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.runner !== null
-                text: !root.runner ? "" : root.runner.running ? "Running…" : `Exit ${root.runner.code} · ${root.runner.took.toFixed(1)}s · ${root.runner.lines} ${root.runner.lines === 1 ? "line" : "lines"}`
-                color: root.runner && !root.runner.running && root.runner.code !== 0 ? Theme.red : Theme.muted
+                text: {
+                    if (root.runner === AskProvider) return AskProvider.running ? "Asking Claude…" : AskProvider.failed ? "Ask failed" : "Claude";
+                    if (root.runner !== RunProvider) return "";
+                    return RunProvider.running ? "Running…" : `Exit ${RunProvider.code} · ${RunProvider.took.toFixed(1)}s · ${RunProvider.lines} ${RunProvider.lines === 1 ? "line" : "lines"}`;
+                }
+                color: (root.runner === AskProvider ? AskProvider.failed : root.runner && !root.runner.running && root.runner.code !== 0) ? Theme.red : Theme.muted
             }
 
             Row {
@@ -767,7 +799,12 @@ Rectangle {
 
                 Hint {
                     key: "↵"
-                    text: "Copy output"
+                    visible: root.runner !== AskProvider || AskProvider.canCopy && Tools.has("wl-copy")
+                    text: root.runner === AskProvider ? "Copy answer" : "Copy output"
+                    Accessible.role: Accessible.Button
+                    Accessible.name: text
+                    Accessible.onPressAction: root.runner?.copy()
+                    TapHandler { onTapped: root.runner?.copy() }
                 }
 
                 Hint {
@@ -792,6 +829,17 @@ Rectangle {
                         text: modelData.label
                     }
                 }
+            }
+
+            Hint {
+                anchors.centerIn: parent
+                visible: root.model.scope === ClipboardProvider
+                key: "Ctrl Del"
+                text: "Clear history…"
+                Accessible.role: Accessible.Button
+                Accessible.name: text
+                Accessible.onPressAction: root.model.scope = ClipboardProvider.clearPage
+                TapHandler { onTapped: root.model.scope = ClipboardProvider.clearPage }
             }
 
             Label {

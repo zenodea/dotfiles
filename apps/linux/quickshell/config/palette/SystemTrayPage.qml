@@ -28,10 +28,19 @@ Item {
         }
         return true;
     }
-    readonly property string hint: "↑↓ Select  ·  " + (rows[row]?.active ? (rows[row].browse ? "Enter to browse  ·  " : "Enter to activate  ·  ") : "") + "Type to filter  ·  Esc back"
+    readonly property string hint: "↑↓ Select  ·  " + (rows[row]?.active ? (rows[row].browse ? "Enter to browse  ·  " : "Enter to activate  ·  ") : "") + (canAlternate(rows[row]?.source) ? "Alt+Enter alternate  ·  " : "") + "Type to filter  ·  Esc back"
 
     function appName(item): string { return item?.title || item?.tooltipTitle || item?.id || "Tray application"; }
     function canActivate(item): bool { return !!item && !item.onlyMenu && typeof item.activate === "function"; }
+
+    function canAlternate(item): bool { return !current && !!item && !item.onlyMenu && !item.hasMenu && typeof item.secondaryActivate === "function"; }
+    function alternate(index = row): bool {
+        const item = rows[index]?.source;
+        if (!canAlternate(item)) return false;
+        item.secondaryActivate();
+        dismissed();
+        return true;
+    }
 
     readonly property var rows: {
         const q = query.trim().toLowerCase();
@@ -154,8 +163,9 @@ Item {
                 id: area
                 anchors.fill: parent
                 hoverEnabled: true
-                enabled: tile.action?.active ?? false
-                onClicked: root.accept(tile.index)
+                enabled: tile.action?.active || root.canAlternate(tile.action?.source)
+                acceptedButtons: root.canAlternate(tile.action?.source) ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
+                onClicked: event => event.button === Qt.RightButton ? root.alternate(tile.index) : root.accept(tile.index)
             }
         }
     }

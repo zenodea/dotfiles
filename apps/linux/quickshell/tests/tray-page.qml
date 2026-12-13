@@ -7,6 +7,7 @@ ShellRoot {
     id: root
     property int activations: 0
     property int triggers: 0
+    property int alternates: 0
     property int dismissals: 0
     property int openers: 0
     readonly property var player: ({ title: "Music", id: "org.test.player", hasMenu: true, menu: topMenu, activate() { ++root.activations; } })
@@ -121,8 +122,10 @@ ShellRoot {
                     mouse.mouseClick(page, 80, 42, Qt.LeftButton, Qt.NoModifier, 0);
                     root.check(root.activations === 1 && root.triggers === 1 && root.dismissals === 2, "Click invokes only the chosen primary action");
                     page.back();
-                    page.items = [{ id: "a", hasMenu: false, activate() { ++root.activations; } }];
+                    root.check(!page.alternate() && !root.alternates, "An app with a menu uses its menu, never alternate activation");
+                    page.items = [{ id: "a", hasMenu: false, activate() { ++root.activations; }, secondaryActivate() { ++root.alternates; } }];
                     root.check(page.accept() && root.activations === 2 && root.dismissals === 3 && !page.back(), "Menu-less primary action and back to Home");
+                    root.check(page.alternate() && root.alternates === 1 && root.activations === 2 && root.dismissals === 4, "Explicit alternate action activates only the secondary action");
                     root.finish();
                 } catch (e) { root.finish(e); }
             }

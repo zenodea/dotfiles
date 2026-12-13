@@ -21,7 +21,7 @@ Item {
     readonly property bool canClear: items.length > 0 && !query.trim()
     readonly property int row: clearSelected && canClear ? rows.length : Math.max(0, rows.indexOf(chosen))
     readonly property string hint: pending ? "Enter to confirm clear all  ·  Esc to cancel"
-        : "↑↓ Select  ·  Enter open  ·  Delete dismiss  ·  Type to filter"
+        : "↑↓ Select  ·  Enter open  ·  " + (query ? "Ctrl+Delete" : "Delete") + " dismiss  ·  Type to filter"
 
     onQueryChanged: { chosen = null; clearSelected = false; pending = null; }
     onItemsChanged: { pending = null; if (!items.length) clearSelected = false; }

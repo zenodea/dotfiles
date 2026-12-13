@@ -166,7 +166,23 @@ ShellRoot {
             view.input.text = "6 * 7";
         },
         () => {
-            check(!CalcProvider.enabled || (first().card && first().title === "42"), `calculator answers inline, got ${first().title}`);
+            check(!CalcProvider.enabled || (!search.scope && first().card && first().title === "42"), `calculator answers inline, got ${first().title}`);
+            if (CalcProvider.enabled) {
+                view.input.text = "";
+                keys.keyClick(Qt.Key_Equal, Qt.NoModifier, 0);
+                check(search.scope?.label === "Calculator" && !view.input.text && !search.results.length, "equals opens an empty, labeled Calculator scope");
+                keys.keyClick(Qt.Key_Backspace, Qt.NoModifier, 0);
+                check(!search.scope && !view.input.text, "Backspace exits the empty Calculator");
+                view.input.text = "=sqrt(81)";
+                check(search.scope === CalcProvider && view.input.text === "sqrt(81)", "pasting a prefixed expression keeps its text");
+            }
+        },
+        () => {
+            if (CalcProvider.enabled) {
+                check(search.results.length === 1 && first().provider === CalcProvider && first().title === "9", "explicit Calculator evaluates functions without unrelated results");
+                keys.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                check(!search.scope && !search.query, "Escape from Calculator returns to empty Home");
+            }
             // A very long description must elide in its own colour, not the highlighted title's.
             search.scope = {id: "fixture", label: "Fixture", tag: "Test", glyph: "!", results: () => [{name: "Fixture title", preview: "<b>A&B</b>", sub: "Long description ".repeat(80)}]};
             view.input.text = "fix";

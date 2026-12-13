@@ -45,8 +45,16 @@ Singleton {
     }
 
     function wipe(): void {
-        Quickshell.execDetached(["bash", root.script, "wipe"]);
-        refreshSoon.restart();
+        wiper.running = true;
+    }
+
+    Process {
+        id: wiper
+        command: ["bash", root.script, "wipe"]
+        onExited: code => {
+            if (code !== 0) Notices.show("Clipboard", "Could not clear history", "󰅙");
+            root.refresh();
+        }
     }
 
     Watcher {

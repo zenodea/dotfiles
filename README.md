@@ -109,7 +109,13 @@ installed and themed, and the `rofi-dotfiles` and `rofi-power` scripts in
   `Now Playing` is first on empty Home while music or video is playing. Open it
   to pick a player or control playback. `Display` lets you preview a brightness
   change before applying it, toggle Night Light and inspect monitor modes.
-  `System Tray` opens app menus inline, even with the bar hidden.
+  `?` opens Ask: Enter sends one question to Claude, Enter on the answer copies it,
+  and Esc cancels. Ordinary searches are not sent. `=` opens Calculator.
+  `Notifications` shows waiting messages and their actions without opening the drawer.
+  `Copy screen to clipboard` captures the whole desktop; `Clear clipboard history`
+  (also `Ctrl+Delete` in `;`) asks before erasing saved entries.
+  `System Tray` opens app menus inline, even with the bar hidden. Alt+Enter or
+  right-click invokes the alternate action of a menu-less app when supported.
   `Date & Calendar` shows local time, today’s weather and a browsable month.
   Use arrows to move by day/week, `PgUp/PgDn` to change month or `Home` for today.
   `Workspaces` groups open windows by workspace; type a program name or window

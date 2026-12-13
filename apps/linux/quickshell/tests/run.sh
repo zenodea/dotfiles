@@ -64,6 +64,33 @@ cp -- "$here/clipboard-note.qml" "$fixture/shell.qml"
 XDG_STATE_HOME="$fixture/clip-state" run_test 'PASS: clipboard to Notes without truncation or query history'
 jq -je 'if length == 1 then .[0].text else error("expected one note") end' "$fixture/clip-state/dotfiles/palette-notes.json" | cmp - "$fixture/note-text"
 
+# Only these fakes see Ask questions, screenshots or copied answers.
+cat >"$fixture/bin/claude" <<'PY'
+#!/usr/bin/python3
+import pathlib, sys, os, time
+args = sys.argv[1:]
+assert all(f in args for f in ['-p', '--safe-mode', '--strict-mcp-config', '--no-session-persistence', '--disable-slash-commands'])
+assert args[args.index('--tools') + 1] == '' and os.getcwd() == '/'
+question = sys.stdin.read().strip()
+assert question not in args
+with (pathlib.Path(os.environ['XDG_CACHE_HOME']) / 'ask-calls').open('a') as log: print(question, file=log)
+if question == 'hold': time.sleep(18); sys.exit(1)
+if question == 'fail': sys.exit('Please sign in')
+assert question == 'Does $(echo hello) mean something?'
+print('fixture answer')
+PY
+printf '#!/bin/sh\nif [ "$#" -eq 0 ]; then cat >"$XDG_CACHE_HOME/shot-copy"; else printf "%%s" "$2" >"$XDG_CACHE_HOME/answer-copy"; fi\n' >"$fixture/bin/wl-copy"
+printf '#!/bin/sh\n[ "$*" = "-" ] && printf fixture-screen\n' >"$fixture/bin/grim"
+chmod +x "$fixture/bin/"{claude,wl-copy,grim}
+cp -- "$here/launcher-actions.qml" "$fixture/shell.qml"
+ASK_FIXTURE=1 PATH="$fixture/bin:$PATH" run_test 'PASS: explicit Ask, notifications routing, copy screen and confirmed clipboard cleanup'
+diff -u <(printf '%s\n' 'Does $(echo hello) mean something?' hold fail) "$XDG_CACHE_HOME/ask-calls"
+cmp <(printf 'fixture answer') "$XDG_CACHE_HOME/answer-copy"
+cmp <(printf 'fixture-screen') "$XDG_CACHE_HOME/shot-copy"
+test ! -s "$XDG_CACHE_HOME/dotfiles/clipboard/index"
+
+cp -- "$here/notifications.qml" "$fixture/shell.qml"
+run_test 'PASS: notification search, actions, dismissal and confirmed clear'
 cp -- "$here/motions.qml" "$fixture/shell.qml"
 run_test 'PASS: note motions, registers and Unicode editing'
 

@@ -90,6 +90,8 @@ case "${1:-list}" in
         ;;
 
     wipe)
+        exec 9> "$dir/.lock"
+        flock -w 5 9 || exit 1
         rm -rf "$entries"
         : > "$index"
         mkdir -p "$entries"

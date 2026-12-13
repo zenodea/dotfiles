@@ -14,7 +14,7 @@ Scope {
     property var scope: null
 
     readonly property int limit: scope ? 200 : 50
-    readonly property var providers: [CalcProvider, AppProvider, CommandProvider, ControlProvider, MediaProvider, SystemProvider, ScriptProvider, ThemeProvider, FontProvider, WallpaperProvider, SessionProvider, ClipboardProvider, FileProvider, RunProvider, SymbolProvider, WebProvider].filter(p => p.enabled !== false)
+    readonly property var providers: [CalcProvider, AppProvider, CommandProvider, ControlProvider, MediaProvider, SystemProvider, ScriptProvider, AskProvider, ThemeProvider, FontProvider, WallpaperProvider, SessionProvider, ClipboardProvider, FileProvider, RunProvider, SymbolProvider, WebProvider].filter(p => p.enabled !== false)
     readonly property string monitorPage: scope?.monitor ?? ""
     readonly property string settingsPage: scope?.settings ?? ""
     readonly property var gridProvider: scope?.pageCommand && typeof scope.results === "function" ? scope : null
@@ -29,7 +29,7 @@ Scope {
         const found = [].concat(...searched.filter(p => !p.live).map(p => p.results("").filter(i => i.kind !== "blank").map(i => entry(p, i))));
         if (scope)
             return found;
-        return found.concat(providers.filter(p => p.scoped || p.pageCommand).map(p => ({
+        return found.concat(providers.filter(p => p.prefix || p.pageCommand).map(p => ({
                     provider: p,
                     opens: p,
                     // Keep pins and usage from the old appearance commands.
@@ -99,13 +99,13 @@ Scope {
     onScopeChanged: ask()
 
     function prefixed(first: string): var {
-        return first ? providers.find(p => p.scoped && p.prefix === first) ?? null : null;
+        return first ? providers.find(p => p.prefix === first) ?? null : null;
     }
 
     function ask(): void {
         for (const p of providers)
             if (p.live)
-                p.ask(searched.includes(p) ? query : "");
+                p.ask(searched.includes(p) && (scope || !p.wants || p.wants(query)) ? query : "");
     }
 
     function entry(provider: var, item: var): var {

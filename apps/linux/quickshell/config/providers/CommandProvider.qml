@@ -27,6 +27,14 @@ Singleton {
             opens: root.notesPage
         },
         {
+            name: "Notifications",
+            sub: "Review waiting messages, open or dismiss them",
+            keywords: "notification inbox alerts messages pending history",
+            icon: "󰂚",
+            preview: String(Notifs.count),
+            opens: { page: "notifications", label: "Notifications", pageCommand: "Notifications", aliases: ["inbox"], hint: "Filter waiting notifications…" }
+        },
+        {
             name: "Workspaces",
             sub: "Find a running program or window by workspace",
             keywords: "workspace windows desktops apps programs switch focus hyprland",
@@ -141,6 +149,22 @@ Singleton {
             sub: "Save to Pictures",
             icon: "\u{f0379}",
             run: () => Screenshot.take("screen")
+        },
+        {
+            name: "Copy screen to clipboard",
+            sub: "Take a full-screen screenshot",
+            keywords: "screenshot capture full screen copy clipboard",
+            icon: "󰆏",
+            hidden: !Tools.has("grim") || !Tools.has("wl-copy"),
+            run: () => Screenshot.take("clipScreen")
+        },
+        {
+            name: "Clear clipboard history",
+            sub: "Remove all saved clipboard entries…",
+            keywords: "wipe clean delete clipboard history",
+            icon: "󰩹",
+            hidden: !ClipboardHistory.available,
+            opens: ClipboardProvider.clearPage
         }
     ]
 
