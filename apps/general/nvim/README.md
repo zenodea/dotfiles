@@ -31,7 +31,7 @@ file-watches it, so a theme switch re-themes running instances — that's why
 | `navigation.lua` | Flash jumps |
 | `image.lua` | snacks.nvim for inline images |
 
-`config/` is the [nvim-config submodule](https://github.com/zenodea/nvim-config). Mini, Flash, Snacks and Gitsigns ship with the config; see the submodule README for their upstream revisions and update instructions. There’s no preset to choose and no language server or debugger setup. Commit and push editor changes in the submodule first, then record the updated pin in dotfiles. `app.sh` and the theme template stay in dotfiles.
+`config/` is the [nvim-config submodule](https://github.com/zenodea/nvim-config). Mini, Flash, Snacks and Gitsigns ship with the config; see the submodule README for their upstream revisions and update instructions. There’s no preset or debugger setup. Language servers use Neovim’s built-in client. Commit and push editor changes in the submodule first, then record the updated pin in dotfiles. `app.sh` and the theme template stay in dotfiles.
 
 The editor uses Neovim’s experimental `ui2` for the command line and messages. Try `:` and `:messages`. To compare with the standard UI for the current session, run `:lua require('vim._core.ui2').enable({ enable = false })`.
 
@@ -46,7 +46,7 @@ Packages live in `stdpath('data')/site/pack/core/opt/`. The old `stdpath('data')
 
 **File browsing:** netrw is the bundled file explorer. `Space e` toggles a 40-column left sidebar, `Space o` focuses it, and `Space E` reveals the current file in its folder. The tree uses your existing `mini.icons` colors and glyphs; the icons are display-only. `:Explore` still opens in the current window.
 
-Inside the tree, `Enter` expands a directory or opens a file, `-` goes up, and `H` toggles dotfiles. File actions are **netrw's**: `%` creates a file, `d` creates a directory, `R` renames, and `D` deletes. Git and diagnostic badges are not shown in the tree.
+Inside the tree, `Enter` expands a directory or opens a file. `Backspace` shows the parent in the same sidebar, with the previous folder selected and still expanded; there’s no visible `../` row. `H` toggles dotfiles. File actions are **netrw's**: `%` creates a file, `d` creates a directory, `R` renames, and `D` deletes. Git and diagnostic badges are not shown in the tree.
 
 ## Rex integration
 
@@ -112,6 +112,8 @@ From the repository root:
 
 ```sh
 nvim --headless '+luafile apps/general/nvim/tests/pack.lua'
+nvim --headless '+luafile apps/general/nvim/tests/completion.lua'
+nvim -u NONE -l apps/general/nvim/tests/lsp_completion.lua  # uses the installed Lua language server
 nvim --headless '+luafile apps/general/nvim/tests/explorer.lua'
 nvim --headless -u NONE -l apps/general/nvim/tests/rex.lua
 python3 apps/general/nvim/tests/integration.py
@@ -128,6 +130,12 @@ compiler. With the CLI installed, startup requests the parsers listed in
 `plugins/treesitter.lua` and checks for parser updates once per plugin revision.
 Opening another supported filetype installs its parser on demand. Without the CLI, nvim warns once per session and highlights only what
 is already installed.
+
+## Completion
+
+Open a Lua file and type `string.` to see its members. `config/lsp.lua` starts an installed server for matching filetypes only; it checks `stdpath('data')/mason/bin` and then `PATH`. It doesn’t run Mason or download servers. Use `:checkhealth vim.lsp` to see what’s attached. The Lua server also knows `vim.api` when editing this Neovim config.
+
+Typing a prefix still suggests words from open buffers, even without a server. LSP results use the server’s labels; buffer words use Tree-sitter labels or `Text`. The menu shows up to five rows, using the active theme. `Ctrl-J` / `Ctrl-K` browse without inserting. `Tab` accepts the selection, or the first result if none is selected. `Ctrl-E` dismisses. Outside the menu, `Tab` indents or jumps to the next snippet stop.
 
 ## Conventions
 

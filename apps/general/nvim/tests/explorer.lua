@@ -23,6 +23,9 @@ local ok, err = pcall(function()
     local hl = vim.opt_local.winhighlight:get()[group]
     assert(hl and not vim.api.nvim_get_hl(0, { name = hl, link = false }).bg, 'Files header has a background')
   end
+  for _, key in ipairs { '<LeftMouse>', '-' } do
+    assert(vim.startswith(vim.fn.maparg(key, 'n'), '<Cmd>'), key .. ' must bypass the command line')
+  end
   local prompt_visits = 0
   vim.api.nvim_create_autocmd('CmdlineEnter', { pattern = ':', callback = function() prompt_visits = prompt_visits + 1 end })
   vim.fn.search('child/$', 'w')
@@ -49,6 +52,23 @@ local ok, err = pcall(function()
   check_landing('k', 'éclair.lua')
   check_landing('k', 'deeper/')
   check_landing('k', 'child/')
+  local backspace = vim.api.nvim_replace_termcodes('<BS>', true, false, true)
+  vim.api.nvim_feedkeys(backspace, 'mx', false)
+  assert(vim.api.nvim_get_current_win() == sidebar and vim.w.netrw_treetop == root, 'Backspace goes up one level in place')
+  assert(vim.api.nvim_get_current_line():sub(vim.fn.col '.') == 'docs | specs/', 'select the previous tree root')
+  assert(vim.fn.search('éclair.lua$', 'nw') > 0, 'preserve expanded descendants')
+  assert(vim.wait(500, function() return not vim.b.netrw_icons_pending end))
+  vim.cmd 'normal! gg'
+  vim.api.nvim_exec_autocmds('CursorMoved', { buffer = 0 })
+  vim.cmd 'redraw!'
+  local top = vim.fs.basename(root) .. '/'
+  assert(vim.api.nvim_get_current_line() == top, 'cursor skips the hidden parent row')
+  local screen, pos = {}, vim.fn.win_screenpos(sidebar)
+  for col = pos[2], pos[2] + vim.api.nvim_win_get_width(sidebar) - 1 do
+    screen[#screen + 1] = vim.fn.screenstring(pos[1] + 1, col) -- first row below the winbar
+  end
+  assert(table.concat(screen):find(top, 1, true), 'the root directory, not ../, must be the first visible row')
+  assert(vim.fn.maparg('<Esc>', 'n', false, true).buffer == 0, 'Esc keeps the global binding')
   vim.api.nvim_set_current_win(editor)
   require('config.explorer').focus()
   assert(vim.api.nvim_get_current_win() == sidebar, 'focus must reuse the sidebar')
