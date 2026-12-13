@@ -140,9 +140,11 @@ Column {
                 width: parent.width
                 icon: ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"][Math.min(4, Math.floor(entry.modelData.signalStrength * 5))]
                 label: entry.modelData.name
-                detail: entry.modelData.connected ? "Connected" : entry.modelData.stateChanging ? "Connecting…" : entry.modelData.known ? "Saved" : entry.modelData.security === WifiSecurityType.Open ? "Open" : "󰌾"
+                detail: entry.modelData.stateChanging && !entry.asking ? (entry.modelData.state === ConnectionState.Disconnecting ? "Disconnecting…" : "Connecting…") : entry.modelData.connected ? "Connected" : entry.modelData.known ? "Saved" : entry.modelData.security === WifiSecurityType.Open ? "Open" : "󰌾"
                 active: entry.modelData.connected
                 onClicked: root.pick(entry.modelData)
+
+                DividerGlide { visible: entry.modelData.stateChanging && !entry.asking }
             }
 
             Rectangle {

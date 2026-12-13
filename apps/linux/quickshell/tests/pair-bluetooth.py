@@ -94,7 +94,7 @@ with ThreadPoolExecutor(1) as worker:
     invoke("DisplayPasskey", "(ouq)", device, 42, 2)
     event("display", "000042")
     invoke("Cancel")  # Dismiss displayed code, not the pairing operation.
-    event("display")
+    event("pairing")
     for method, sig, args, kind, text, answer, expected in [
         ("RequestConfirmation", "(ou)", (device, 42), "confirm", "000042", "yes", ()),
         ("RequestPinCode", "(o)", (device,), "pin", "PIN", "0012", ("0012",)),

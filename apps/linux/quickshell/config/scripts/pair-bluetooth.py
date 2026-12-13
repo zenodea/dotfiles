@@ -71,7 +71,7 @@ class Pairing:
             if self.pending:
                 return self.stop("Pairing request canceled")
             # BlueZ also sends Cancel to dismiss a displayed code on success.
-            return emit("display", "Waiting for pairing to finish…")
+            return emit("pairing", "Waiting for pairing to finish…")
         if self.pending:
             return reply.return_dbus_error("org.bluez.Error.Rejected", "Another prompt is open")
         if method == "DisplayPinCode" or method == "DisplayPasskey":

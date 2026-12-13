@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls as QQC
 import qs.services
 import qs.style
 import qs.widgets
@@ -62,7 +61,7 @@ Column {
     }
 
     function receive(kind: string, text: string): void {
-        if (!["confirm", "pin", "passkey", "display", "success", "error"].includes(kind)) return;
+        if (!["confirm", "pin", "passkey", "display", "pairing", "success", "error"].includes(kind)) return;
         code.text = "";
         note = text;
         phase = kind;
@@ -104,29 +103,17 @@ Column {
         }
     }
 
-    Row {
+    Label {
         width: parent.width
-        spacing: 10
+        height: 24
+        verticalAlignment: Text.AlignVCenter
+        font.bold: true
+        font.pixelSize: Metrics.fontSize
+        textFormat: Text.PlainText
+        text: root.browsing ? (root.phase === "scanning" ? "Searching for nearby devices…" : "Nearby devices") : `${root.phase === "success" ? "Paired" : root.phase === "error" ? "Could not pair" : "Pairing"}: ${root.deviceName}`
+        elide: Text.ElideRight
 
-        QQC.BusyIndicator {
-            id: spinner
-            width: 24
-            height: 24
-            visible: running
-            running: ["scanning", "pairing", "display"].includes(root.phase)
-            palette.highlight: Theme.accent
-        }
-
-        Label {
-            width: parent.width - (spinner.visible ? spinner.width + parent.spacing : 0)
-            height: 24
-            verticalAlignment: Text.AlignVCenter
-            font.bold: true
-            font.pixelSize: Metrics.fontSize
-            textFormat: Text.PlainText
-            text: root.browsing ? (root.phase === "scanning" ? "Searching for nearby devices…" : "Nearby devices") : `${root.phase === "success" ? "Paired" : root.phase === "error" ? "Could not pair" : "Pairing"}: ${root.deviceName}`
-            elide: Text.ElideRight
-        }
+        DividerGlide { visible: root.phase === "scanning" || root.phase === "pairing" }
     }
 
     Label {

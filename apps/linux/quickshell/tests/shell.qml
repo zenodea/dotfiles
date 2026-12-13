@@ -21,6 +21,7 @@ ShellRoot {
         property bool connected: false
         property bool known: false
         property bool stateChanging: false
+        property int state: ConnectionState.Disconnected
         property real signalStrength: 0.8
         property int security: WifiSecurityType.Wpa2Psk
         property string submitted: ""
@@ -102,6 +103,9 @@ ShellRoot {
                 const repeater = wifi.children.find(item => typeof item.itemAt === "function");
                 repeater.model = [network];
                 const entry = repeater.itemAt(0);
+                const row = entry.children.find(c => c instanceof PickRow);
+                const glide = row.children.find(c => c instanceof DividerGlide);
+                root.check(glide && !glide.visible, "an idle Wi-Fi network must not glide");
                 const editor = entry.children[1];
                 const password = editor.children.find(item => item.echoMode !== undefined);
                 const button = editor.children.find(item => item.label === "Connect");
@@ -121,7 +125,11 @@ ShellRoot {
                 root.check(password.text === "", "submitted passwords must be cleared from the editor");
                 root.check(wifi.asking === "", "submission must close the editor");
 
+                network.stateChanging = true;
+                root.check(glide.visible && row.detail === "Connecting…", "show the glide on a connecting network");
                 network.connectionFailed(ConnectionFailReason.NoSecrets);
+                root.check(!glide.visible, "a password retry must stop the glide even before the network settles");
+                network.stateChanging = false;
                 root.check(wifi.error !== "", "connection errors must be visible");
                 root.check(wifi.asking === network.name, "failed passwords must be retryable");
                 password.text = "replacement password";

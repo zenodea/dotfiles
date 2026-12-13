@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import Quickshell
 import qs.controls
+import qs.widgets
 
 ShellRoot {
     id: root
@@ -41,6 +42,9 @@ ShellRoot {
                 return;
             }
             if (!page) return;
+            const heading = page.children.find(c => c instanceof Label && c.font.bold);
+            const glide = heading?.children.find(c => c instanceof DividerGlide);
+            if (!glide || glide.visible !== ["scanning", "pairing"].includes(page.phase)) throw new Error("Wrong divider state in " + page.phase);
             if (root.stage === 0) {
                 if (page.phase !== "scanning" || !adapter.discovering || page.nearby.length !== 1) throw new Error("Expected scanning and one unpaired device");
                 page.pair(root.target);

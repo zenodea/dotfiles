@@ -70,9 +70,11 @@ Column {
             enabled: !busy
             icon: modelData.connected ? "󰂱" : "󰂯"
             label: modelData.name
-            detail: busy ? "…" : !modelData.connected ? "" : modelData.batteryAvailable ? `${Math.round(modelData.battery * 100)}%` : "Connected"
+            detail: busy ? (modelData.state === BluetoothDeviceState.Connecting ? "Connecting…" : "Disconnecting…") : !modelData.connected ? "" : modelData.batteryAvailable ? `${Math.round(modelData.battery * 100)}%` : "Connected"
             active: modelData.connected
             onClicked: modelData.connected ? modelData.disconnect() : modelData.connect()
+
+            DividerGlide { visible: entry.busy }
         }
     }
 
