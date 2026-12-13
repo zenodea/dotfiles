@@ -61,6 +61,9 @@ hl.config({
             enabled = true,
             size = 3,
             passes = 3,
+            -- Pop-ups are blurred behind too, so see-through ones (Renux's hover cards, file
+            -- peeks and menus) stay readable.
+            popups = true,
         },
     },
 
@@ -112,6 +115,9 @@ hl.animation({ leaf = "layersIn", enabled = true, speed = 4, bezier = "easeOutQu
 hl.animation({ leaf = "layersOut", enabled = true, speed = 1.5, bezier = "linear", style = "fade" })
 hl.animation({ leaf = "fadeLayersIn", enabled = true, speed = 1.79, bezier = "almostLinear" })
 hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 1.39, bezier = "almostLinear" })
+-- Pop-ups show and go at once: apps that animate their own (Renux's hover cards and file peeks)
+-- would otherwise get Hyprland's fade on top, which leaves a fading copy behind as they close.
+hl.animation({ leaf = "fadePopups", enabled = false })
 hl.animation({ leaf = "workspaces", enabled = false })
 
 hl.device({
@@ -143,6 +149,13 @@ hl.window_rule({
     no_shadow = true,
 })
 
+hl.window_rule({
+    name = "moonlight-fullscreen",
+    match = { class = "com.moonlight_stream.Moonlight" },
+    fullscreen = true,
+    no_shortcuts_inhibit = true,
+})
+
 local function run(keys, cmd)
     hl.bind(keys, hl.dsp.exec_cmd(cmd))
 end
@@ -153,6 +166,12 @@ run("XF86AudioMute", "pactl set-sink-mute @DEFAULT_SINK@ toggle")
 run("XF86MonBrightnessUp", "brightnessctl set +10%")
 run("XF86MonBrightnessDown", "brightnessctl set 10%-")
 run("XF86Display", "slurp | grim -g- | wl-copy")
+
+run(mainMod .. " + ALT + 3", "qs ipc call shell screenshot screen")
+run(mainMod .. " + ALT + 4", "qs ipc call shell screenshot region")
+run(mainMod .. " + CTRL + ALT + 3", "qs ipc call shell screenshot clipScreen")
+run(mainMod .. " + CTRL + ALT + 4", "qs ipc call shell screenshot clip")
+run(mainMod .. " + ALT + 5", "qs ipc call shell controls")
 
 run(mainMod .. " + Return", terminal)
 run(mainMod .. " + Q", menu)
